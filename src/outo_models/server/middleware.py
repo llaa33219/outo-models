@@ -8,10 +8,10 @@ ASGI is the correct choice for any server that handles large or
 streamed responses.
 
 The CSP in `_build_csp` is conservative and only needs to allow
-inline styles because the bundled Jinja templates inline a single
-`<style>` block. Tightening to `'unsafe-inline'` for styles is the
-canonical workaround for the templated style block; script-src stays
-`'self'` (no inline scripts are ever shipped).
+inline styles because the Jinja templates carry page-local `<style>`
+blocks and inline `style` attributes. Tightening to `'unsafe-inline'`
+for styles is the canonical workaround for the templated style block;
+script-src stays `'self'` (no inline scripts are ever shipped).
 
 HSTS is suppressed in internal / IP mode (any IP literal or empty
 domain). The decision lives in `Settings.is_internal` so the middleware
@@ -33,7 +33,7 @@ _CSP_HEADER = (
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; "
     "script-src 'self'; "
-    # The Pretendard webfont is served from jsdelivr (cf. 디자인.md §4.1).
+    # The Pretendard webfont is served from jsdelivr (see app.css).
     # Internal / LAN installs may have no outbound connectivity at all —
     # the @font-face stack falls back to `system-ui`, but the browser
     # still needs to be allowed to *try* the CDN origin.

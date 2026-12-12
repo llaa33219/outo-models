@@ -44,8 +44,8 @@ git clone https://models.example.com/alice/ll-7b.git
 The exact credential flow the web UI guides a user through:
 
 1. Open `https://<domain>/<your-username>` (your profile).
-2. Click the **Access tokens** capsule next to the **New** button to open
-   `https://<domain>/settings/tokens`.
+2. Open the profile menu (the chip with your username) and click **Access
+   tokens** to open `https://<domain>/settings/tokens`.
 3. Fill in **Name** (e.g. `laptop`, `ci-pipeline`), pick the **Scopes**
    checkboxes (`Read` for `git clone` only, `Read` + `Write (push repos)`
    for `git push`), and an **Expires in** TTL (30 / 90 / 365 days).
@@ -59,7 +59,7 @@ The exact credential flow the web UI guides a user through:
    above** (the token itself is NOT embedded in the snippet — only in the
    copyable box).
 6. From the same page you can revoke a token by clicking **Revoke** on
-   its tile; the action is `POST /settings/tokens/{id}/delete` and is
+   its card; the action is `POST /settings/tokens/{id}/delete` and is
    CSRF-protected.
 
 To avoid typing the token every push, run **once**:
@@ -102,13 +102,13 @@ in-page and the typed values preserved. The `space` kind delegates
 to `spaces.registry.create_space` with the default `static` SDK;
 the other kinds delegate to `repos.create.create_repo`.
 
-The accent-color select picks from a curated palette of soft,
-BLP-friendly values (paper-blue / mint / apricot / lilac and a few
-auxiliary tones from the 디자인.md §3.2 palette). Owners can
-change or clear the color at any time from the repo page header
-via `POST /{owner}/{name}/color` (CSRF-protected, owner-only); the
-picker renders below the header tile for owners and is hidden for
-everyone else.
+The accent-color select picks from a curated palette of soft BLP tones
+(paper-blue / mint / apricot / lilac and a few auxiliary tones), drawn
+from the same BLP palette the FlatPlanet design system is built on (see
+[design.md](design.md)). Owners can change or clear the color at any
+time from the repo page header via `POST /{owner}/{name}/color`
+(CSRF-protected, owner-only); the picker renders below the header card
+for owners and is hidden for everyone else.
 
 The generated token is PASETO v4 local and expires 90 days after issuance
 by default. See [security.md](security.md#personal-access-token-pat) for
@@ -119,8 +119,8 @@ the full picture.
 Every public repository has a Hugging Face-style HTML page served by
 `src/outo_models/server/routers/ui.py`. The page is shareable, fully
 server-rendered (no JS required except for the clone-URL copy
-button), and follows the BLP Minimal Tile design language: square
-2px tiles, capsule buttons, no gradients.
+button), and is built on the FlatPlanet design system ([design.md](design.md)):
+`fp-card` surfaces, `fp-btn` buttons, `fp-badge` labels, no gradients.
 
 ### URL scheme
 
@@ -135,12 +135,12 @@ active state is encoded in the path — the URL is shareable as-is.
 
 The header row exposes the same `owner/name` title used on HF, a
 **Copy clone command** button (one click pastes the full
-`git clone <url>` line, not just the URL), and two capsule
-buttons: a Like button with the live like count, and a Follow
-button that targets the repo's OWNER (not the repo itself). Both
-buttons render disabled for anonymous viewers with a
-`title="Log in to like"` / `title="Log in to follow"` hint; the
-Follow button is hidden when the viewer IS the owner.
+`git clone <url>` line, not just the URL), and two sub buttons: a Like
+button with the live like count, and a Follow button that targets the
+repo's OWNER (not the repo itself). Both buttons render disabled for
+anonymous viewers with a `title="Log in to like"` /
+`title="Log in to follow"` hint; the Follow button is hidden when the
+viewer IS the owner.
 
 ### Files tab — View / Edit / Upload
 
@@ -165,11 +165,11 @@ large center panel (the viewer). The left column renders the SAME
 Name / Size columns, same click-to-view name links, same breadcrumb —
 only the cell padding is tightened so the two columns fit inside the
 column without horizontal scroll. The viewed file's row carries an
-extra `files-row--active` modifier (2 px `--color-main` accent border
-on the left + `--blp-paper-blue` background, square corners, no radius)
-so its position in the tree is glanceable. With no file being viewed
-the listing renders full-width as the same table — the shape it had
-before the split was introduced. Both branches share one Jinja macro
+extra `files-row--active` modifier (a 2px `--fp-accent` bar inset on the
+left edge of the first cell, plus the file name in accent colour) so its
+position in the tree is glanceable. With no file being viewed the listing
+renders full-width as the same table — the shape it had before the split
+was introduced. Both branches share one Jinja macro
 (`files_listing(entries, files_path, files_upload_open, active_path)`
 in `templates/repos/view.html`) so any future listing UI change shows
 up in both places automatically.
@@ -229,9 +229,10 @@ private repos to avoid leaking existence.
 ## Catalog search + filter (`/models`, `/datasets`, `/spaces`)
 
 Every catalog page (`/models`, `/datasets`, `/spaces`) renders a
-**left-side filter panel** next to the results grid. Both surfaces
-are BLP background tiles (square, 2px border, 0 radius) with a 4px
-gap between them — the same chrome the rest of the app uses.
+**left-side filter panel** next to the results grid. The filter panel is a
+FlatPlanet card (`fp-card`) laid out beside an `fp-grid fp-grid--auto`
+results grid, with a `--fp-space-6` gap between the two columns — the
+same chrome the rest of the app uses ([design.md](design.md)).
 
 | Control | Form field | Effect |
 | --- | --- | --- |
@@ -241,8 +242,8 @@ gap between them — the same chrome the rest of the app uses.
 
 Submitting the form does a **GET** on the same path — the URL stays
 shareable (e.g. `/models?q=nano&owner=alice&sort=likes`). A **Clear**
-capsule in the panel restores the unfiltered URL. The panel also
-recaps active filters as pills (`q: nano`, `owner: alice`,
+ghost button in the panel restores the unfiltered URL. The panel also
+recaps active filters as neutral badges (`q: nano`, `owner: alice`,
 `sort: likes`) so the viewer sees what's applied.
 
 ### Sorting
@@ -261,7 +262,7 @@ in Python, and the panel keeps the public-visibility filter
 ### Empty state
 
 When no repos match the filter combination, the catalog shows a
-friendly empty state tile that prompts the viewer to **Clear
+friendly empty state card that prompts the viewer to **Clear
 filters** to see everything (instead of the generic "No public
 models yet" copy, which only renders when no repos exist at all).
 

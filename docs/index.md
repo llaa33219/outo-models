@@ -21,6 +21,8 @@ and cross-doc consistency automatically through `scripts/check-docs.sh`.
   users, audit), signup approval, bans, quotas, GPUs, remote mode
 - [Architecture](architecture.md) — module map, request flow, data layout,
   CI/CD
+- [Design system](design.md) — the FlatPlanet design system the web UI is
+  built on: vendored stylesheets, shell assets, usage rules
 - [Security](security.md) — argon2, PASETO PAT, sessions, CSRF, rate limits,
   LFS, Spaces isolation
 - [DNS providers](dns-providers.md) — Cloudflare automatic mode and the

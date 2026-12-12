@@ -1,16 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Repositories &mdash; outo-models{% endblock %}
 {% block content %}
-<h1>Public repositories</h1>
-{% if repos %}
-  {% for repo in repos %}
-    <div class="card" {% if repo.color %}style="background-color: color-mix(in srgb, {{ repo.color }} 14%, var(--tile-bg))"{% endif %}>
-      <h2><a href="/{{ repo.owner.username }}/{{ repo.name }}">{{ repo.owner.username }}/{{ repo.name }}</a></h2>
-      <p><span class="pill">{{ repo.kind }}</span> <span class="pill">{{ repo.visibility }}</span></p>
-      {% if repo.description %}<p>{{ repo.description }}</p>{% endif %}
+<div class="page-stack fp-stack">
+  <h1 class="fp-text-2xl">Public repositories</h1>
+  {% if repos %}
+    <div class="fp-grid fp-grid--auto">
+      {% for repo in repos %}
+        <div class="fp-card" {% if repo.color %}style="background-color: color-mix(in srgb, {{ repo.color }} 14%, var(--fp-surface))"{% endif %}>
+          <div class="fp-card__body">
+            <h2 class="fp-card__title"><a href="/{{ repo.owner.username }}/{{ repo.name }}">{{ repo.owner.username }}/{{ repo.name }}</a></h2>
+            <p class="fp-row fp-row--tight"><span class="fp-badge">{{ repo.kind }}</span> <span class="fp-badge fp-badge--neutral">{{ repo.visibility }}</span></p>
+            {% if repo.description %}<p class="fp-text-muted">{{ repo.description }}</p>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
     </div>
-  {% endfor %}
-{% else %}
-  <p class="muted">No public repositories yet.</p>
-{% endif %}
+  {% else %}
+    <div class="fp-empty">
+      <p class="fp-empty__text">No public repositories yet.</p>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

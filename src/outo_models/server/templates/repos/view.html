@@ -10,90 +10,95 @@
 {% block main_class %}{% if tab_runtime_active %}main--space-runtime{% elif tab_files_active and files_viewer_path %}main--files-view{% endif %}{% endblock %}
 {% block content %}
   {# ------------------------------------------------------------------------
-   * Header row: owner/name + copy button + like + follow capsules.
-   * BLP: square 2px tiles, capsule buttons (pill radius), no gradients.
-   * Tabs are separate URLs so the active state is encoded in the path.
-   * ------------------------------------------------------------------------ #}
-  <section class="repo-header"
-           {% if repo.color %}style="background-color: color-mix(in srgb, {{ repo.color }} 14%, var(--tile-bg))"{% endif %}>
-    <div class="repo-header__title">
-      <h1>
-        <a href="/{{ owner }}" class="repo-header__owner">{{ owner }}</a><span class="repo-header__slash">/</span><span class="repo-header__name">{{ repo.name }}</span>
-      </h1>
-      <span class="pill {{ repo.kind }}">{{ repo.kind }}</span>
-      <span class="pill {{ repo.visibility }}">{{ repo.visibility }}</span>
-    </div>
-    <div class="repo-header__actions">
-      <button type="button" class="copy-btn" data-copy-target="clone-command-value" aria-label="Copy git clone command">
-        Copy clone command
-      </button>
-      <pre id="clone-command-value" class="clone-url-source" aria-hidden="true">{{ clone_command }}</pre>
+    * Header row: owner/name + copy button + like + follow buttons.
+    * FlatPlanet: one fp-card, fp-btn controls, fp-badge chips.
+    * Tabs are separate URLs so the active state is encoded in the path.
+    * ------------------------------------------------------------------------ #}
+  <section class="repo-header fp-card"
+           {% if repo.color %}style="background-color: color-mix(in srgb, {{ repo.color }} 14%, var(--fp-surface))"{% endif %}>
+    <div class="fp-card__body fp-row fp-row--between">
+      <div class="repo-header__title fp-row fp-row--tight">
+        <h1 class="fp-text-2xl">
+          <a href="/{{ owner }}" class="repo-header__owner">{{ owner }}</a><span class="repo-header__slash">/</span><span class="repo-header__name">{{ repo.name }}</span>
+        </h1>
+        <span class="fp-badge fp-badge--neutral">{{ repo.kind }}</span>
+        <span class="fp-badge fp-badge--neutral">{{ repo.visibility }}</span>
+      </div>
+      <div class="repo-header__actions fp-row fp-row--tight">
+        <button type="button" class="copy-btn fp-btn fp-btn--sub fp-btn--sm" data-copy-target="clone-command-value" aria-label="Copy git clone command">
+          Copy clone command
+        </button>
+        <pre id="clone-command-value" class="clone-url-source" aria-hidden="true">{{ clone_command }}</pre>
 
-      {# Like capsule — disabled with hint for anonymous viewers. #}
-      {% if current_user %}
-        <form method="post" action="/{{ owner }}/{{ repo.name }}/like" class="inline">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <button type="submit" class="like-btn{% if viewer_liked %} like-btn--active{% endif %}" aria-pressed="{{ 'true' if viewer_liked else 'false' }}">
-            <span class="like-btn__icon" aria-hidden="true">{% if viewer_liked %}&#9829;{% else %}&#9825;{% endif %}</span>
+        {# Like button — disabled with hint for anonymous viewers. #}
+        {% if current_user %}
+          <form method="post" action="/{{ owner }}/{{ repo.name }}/like" class="inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="like-btn{% if viewer_liked %} like-btn--active{% endif %} fp-btn fp-btn--sub fp-btn--sm{% if viewer_liked %} fp-btn--sub--accent{% endif %}" aria-pressed="{{ 'true' if viewer_liked else 'false' }}">
+              <span class="like-btn__icon" aria-hidden="true">{% if viewer_liked %}&#9829;{% else %}&#9825;{% endif %}</span>
+              <span class="like-btn__label">Like</span>
+              <span class="like-btn__count like-count fp-badge fp-badge--neutral">{{ like_count_value }}</span>
+            </button>
+          </form>
+        {% else %}
+          <button type="button" class="like-btn like-btn--disabled fp-btn fp-btn--sub fp-btn--sm" disabled title="Log in to like" aria-disabled="true">
+            <span class="like-btn__icon" aria-hidden="true">&#9825;</span>
             <span class="like-btn__label">Like</span>
-            <span class="like-btn__count like-count">{{ like_count_value }}</span>
+            <span class="like-btn__count like-count fp-badge fp-badge--neutral">{{ like_count_value }}</span>
           </button>
-        </form>
-      {% else %}
-        <button type="button" class="like-btn like-btn--disabled" disabled title="Log in to like" aria-disabled="true">
-          <span class="like-btn__icon" aria-hidden="true">&#9825;</span>
-          <span class="like-btn__label">Like</span>
-          <span class="like-btn__count like-count">{{ like_count_value }}</span>
-        </button>
-      {% endif %}
+        {% endif %}
 
-      {# Follow capsule — hidden for the repo owner, disabled for anon. #}
-      {% if viewer_is_owner %}
-        {# Follow button intentionally omitted; you cannot follow yourself. #}
-      {% elif current_user %}
-        <form method="post" action="/{{ owner }}/follow" class="inline">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <button type="submit" class="follow-btn{% if viewer_following_owner %} follow-btn--active{% endif %}" aria-pressed="{{ 'true' if viewer_following_owner else 'false' }}">
-            <span class="follow-btn__label">{% if viewer_following_owner %}Following{% else %}Follow{% endif %}</span>
-            <span class="follow-btn__count follow-count">{{ follower_count_value }}</span>
+        {# Follow button — hidden for the repo owner, disabled for anon. #}
+        {% if viewer_is_owner %}
+          {# Follow button intentionally omitted; you cannot follow yourself. #}
+        {% elif current_user %}
+          <form method="post" action="/{{ owner }}/follow" class="inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="follow-btn{% if viewer_following_owner %} follow-btn--active{% endif %} fp-btn fp-btn--sub fp-btn--sm{% if viewer_following_owner %} fp-btn--sub--accent{% endif %}" aria-pressed="{{ 'true' if viewer_following_owner else 'false' }}">
+              <span class="follow-btn__label">{% if viewer_following_owner %}Following{% else %}Follow{% endif %}</span>
+              <span class="follow-btn__count follow-count fp-badge fp-badge--neutral">{{ follower_count_value }}</span>
+            </button>
+          </form>
+        {% else %}
+          <button type="button" class="follow-btn follow-btn--disabled fp-btn fp-btn--sub fp-btn--sm" disabled title="Log in to follow" aria-disabled="true">
+            <span class="follow-btn__label">Follow</span>
+            <span class="follow-btn__count follow-count fp-badge fp-badge--neutral">{{ follower_count_value }}</span>
           </button>
-        </form>
-      {% else %}
-        <button type="button" class="follow-btn follow-btn--disabled" disabled title="Log in to follow" aria-disabled="true">
-          <span class="follow-btn__label">Follow</span>
-          <span class="follow-btn__count follow-count">{{ follower_count_value }}</span>
-        </button>
-      {% endif %}
+        {% endif %}
+      </div>
     </div>
   </section>
 
   {# ------------------------------------------------------------------------
-   * Tabs — capsules; the active one uses the permanent-selection
-   * filled style (BLP spec §3.4 exception). Spaces lead with Runtime
-   * (their landing view); models/datasets keep the card first. The
-   * Settings tab is owner/admin-only — hidden for everyone else so
-   * visitors don't see a dead link. Adding the tab here keeps the URL
-   * canonical and lets the active state live in the path the same way
-   * as the other tabs.
-   * ------------------------------------------------------------------------ #}
-  <nav class="repo-tabs" aria-label="Repository sections">
+    * Tabs — FlatPlanet tabs; the active one is marked with `is-active`
+    * and aria-current. Spaces lead with Runtime (their landing view);
+    * models/datasets keep the card first. The Settings tab is
+    * owner/admin-only — hidden for everyone else so visitors don't see a
+    * dead link. Adding the tab here keeps the URL canonical and lets the
+    * active state live in the path the same way as the other tabs.
+    * ------------------------------------------------------------------------ #}
+  <nav class="repo-tabs fp-tabs" aria-label="Repository sections">
     {% if repo.kind == 'space' %}
-      <a href="{{ tab_runtime_url }}" class="tabs__link{% if tab_runtime_active %} tabs__link--active{% endif %}">Runtime</a>
+      <a{% if tab_runtime_active %} aria-current="page"{% endif %} href="{{ tab_runtime_url }}" class="tabs__link{% if tab_runtime_active %} tabs__link--active{% endif %} fp-tab{% if tab_runtime_active %} is-active{% endif %}">Runtime</a>
     {% endif %}
-    <a href="{{ tab_card_url }}" class="tabs__link{% if tab_card_active %} tabs__link--active{% endif %}">{{ tab_card_label }}</a>
-    <a href="{{ tab_files_url }}" class="tabs__link{% if tab_files_active %} tabs__link--active{% endif %}">Files</a>
-    <a href="{{ tab_community_url }}" class="tabs__link{% if tab_community_active %} tabs__link--active{% endif %}">Community</a>
+    <a{% if tab_card_active %} aria-current="page"{% endif %} href="{{ tab_card_url }}" class="tabs__link{% if tab_card_active %} tabs__link--active{% endif %} fp-tab{% if tab_card_active %} is-active{% endif %}">{{ tab_card_label }}</a>
+    <a{% if tab_files_active %} aria-current="page"{% endif %} href="{{ tab_files_url }}" class="tabs__link{% if tab_files_active %} tabs__link--active{% endif %} fp-tab{% if tab_files_active %} is-active{% endif %}">Files</a>
+    <a{% if tab_community_active %} aria-current="page"{% endif %} href="{{ tab_community_url }}" class="tabs__link{% if tab_community_active %} tabs__link--active{% endif %} fp-tab{% if tab_community_active %} is-active{% endif %}">Community</a>
     {% if viewer_is_owner or (current_user and current_user.role == 'admin') %}
-      <a href="{{ tab_settings_url }}" class="tabs__link{% if tab_settings_active %} tabs__link--active{% endif %}">Settings</a>
+      <a{% if tab_settings_active %} aria-current="page"{% endif %} href="{{ tab_settings_url }}" class="tabs__link{% if tab_settings_active %} tabs__link--active{% endif %} fp-tab{% if tab_settings_active %} is-active{% endif %}">Settings</a>
     {% endif %}
   </nav>
 
   {# ------------------------------------------------------------------------
-   * Two-column layout: main panel + right sidebar. Sidebar stacks below
-   * on narrow screens via media query (page-local CSS at the bottom).
-   * The Runtime tab collapses to a single full-bleed column — the app
-   * area owns the viewport and the metadata sidebar steps aside.
-   * ------------------------------------------------------------------------ #}
+    * Two-column layout: main panel + right sidebar. Sidebar stacks below
+    * on narrow screens via media query (page-local CSS at the bottom).
+    * The Runtime tab collapses to a single full-bleed column — the app
+    * area owns the viewport and the metadata sidebar steps aside.
+    * ------------------------------------------------------------------------ #}
+  {# Space runtime state -> FlatPlanet badge variant. Shared by the
+     Runtime tab chip and the sidebar chip so both always agree; the
+     chip carries a dot, so the status never relies on colour alone. #}
+  {% set runtime_state_variant = ('success' if space_runtime.state == 'running' else ('warning' if space_runtime.state == 'building' else ('danger' if space_runtime.state == 'failed' else 'neutral'))) if space_runtime else 'neutral' %}
   <div class="repo-layout{% if tab_runtime_active %} repo-layout--runtime{% endif %}">
     <div class="repo-layout__main">
 
@@ -106,36 +111,39 @@
            state is deliberately NOT the sidebar tile's job; the tile
            only survives on the other tabs as a compact reminder. #}
         {% set runtime_can_control = space_runtime.runtime_enabled and (viewer_is_owner or (current_user and current_user.role == 'admin')) %}
-        {% macro runtime_action(extra_class) %}
+        {# Start/Stop form for the slim strip (extra_class = "") and the
+           big panel action (extra_class = " space-runtime__btn--lg");
+           fp_class is the FlatPlanet button variant for that spot. #}
+        {% macro runtime_action(extra_class, fp_class) %}
           {% if space_runtime.state == 'running' %}
             <form method="post" action="/{{ owner }}/{{ repo.name }}/space/stop" class="inline">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <button type="submit" class="space-runtime__btn space-runtime__btn--stop{{ extra_class }}">Stop</button>
+              <button type="submit" class="space-runtime__btn space-runtime__btn--stop{{ extra_class }} {{ fp_class }}">Stop</button>
             </form>
           {% else %}
             <form method="post" action="/{{ owner }}/{{ repo.name }}/space/start" class="inline">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <button type="submit" class="space-runtime__btn space-runtime__btn--start{{ extra_class }}">Start</button>
+              <button type="submit" class="space-runtime__btn space-runtime__btn--start{{ extra_class }} {{ fp_class }}">Start</button>
             </form>
           {% endif %}
         {% endmacro %}
 
         <section class="space-runtime" aria-label="Space runtime">
-          <div class="space-runtime__bar">
-            <p class="space-runtime__state">
-              <span class="space-runtime__chip space-runtime__chip--{{ space_runtime.state }}">{{ space_runtime.state }}</span>
-              <span class="space-runtime__sdk">sdk: {{ space_runtime.sdk }}</span>
+          <div class="space-runtime__bar fp-row fp-row--between">
+            <p class="space-runtime__state fp-row fp-row--tight">
+              <span class="space-runtime__chip space-runtime__chip--{{ space_runtime.state }} fp-badge fp-badge--{{ runtime_state_variant }} fp-badge--dot">{{ space_runtime.state }}</span>
+              <span class="space-runtime__sdk fp-text-sm fp-text-muted">sdk: {{ space_runtime.sdk }}</span>
             </p>
-            <div class="space-runtime__actions">
+            <div class="space-runtime__actions fp-btn-group">
               {% if space_runtime.state == 'running' and space_runtime.url %}
-                <a class="space-runtime__external" href="{{ space_runtime.url }}" target="_blank" rel="noopener noreferrer">Open the Space</a>
+                <a class="space-runtime__external fp-btn fp-btn--sub" href="{{ space_runtime.url }}" target="_blank" rel="noopener noreferrer">Open the Space</a>
               {% endif %}
-              {% if runtime_can_control %}{{ runtime_action('') }}{% endif %}
+              {% if runtime_can_control %}{{ runtime_action('', 'fp-btn fp-btn--danger' if space_runtime.state == 'running' else 'fp-btn fp-btn--sub') }}{% endif %}
             </div>
           </div>
 
           {% if runtime_started or runtime_stopped %}
-            <p class="space-runtime__flash space-runtime__flash--ok" role="status">
+            <p class="space-runtime__flash space-runtime__flash--ok fp-alert fp-alert--success" role="status">
               {% if runtime_started %}
                 Start requested. The status chip above shows the current runtime state.
               {% else %}
@@ -145,19 +153,21 @@
           {% endif %}
 
           {% if runtime_error or space_runtime.state == 'failed' %}
-            <div class="space-runtime__panel space-runtime__panel--error" role="alert">
-              <p class="space-runtime__panel-title">This Space could not start</p>
-              <p class="space-runtime__panel-message">
-                {%- if runtime_message %}{{ runtime_message }}{% else %}{{ space_runtime.message }}{% endif -%}
-              </p>
-              <p class="space-runtime__panel-code">error code: {{ runtime_error if runtime_error else 'runtime_failed' }}</p>
-              {% if runtime_can_control %}{{ runtime_action(' space-runtime__btn--lg') }}{% endif %}
+            <div class="space-runtime__panel space-runtime__panel--error fp-alert fp-alert--danger" role="alert">
+              <div class="fp-alert__content">
+                <p class="space-runtime__panel-title fp-alert__title">This Space could not start</p>
+                <p class="space-runtime__panel-message fp-text-sm">
+                  {%- if runtime_message %}{{ runtime_message }}{% else %}{{ space_runtime.message }}{% endif -%}
+                </p>
+                <p class="space-runtime__panel-code"><code class="fp-code">error code: {{ runtime_error if runtime_error else 'runtime_failed' }}</code></p>
+                {% if runtime_can_control %}{{ runtime_action(' space-runtime__btn--lg', 'fp-btn fp-btn--danger fp-btn--lg' if space_runtime.state == 'running' else 'fp-btn fp-btn--primary fp-btn--lg') }}{% endif %}
+              </div>
             </div>
           {% elif not space_runtime.runtime_enabled %}
-            <div class="space-runtime__panel space-runtime__panel--notice">
-              <p class="space-runtime__panel-title">The Space runtime is disabled</p>
-              <p class="space-runtime__panel-message">
-                An operator must set <code>OUTO_SPACES_RUNTIME_ENABLED=true</code> on the server
+            <div class="space-runtime__panel space-runtime__panel--notice fp-empty">
+              <p class="space-runtime__panel-title fp-empty__title">The Space runtime is disabled</p>
+              <p class="space-runtime__panel-message fp-empty__text">
+                An operator must set <code class="fp-code">OUTO_SPACES_RUNTIME_ENABLED=true</code> on the server
                 and restart it before this Space can run.
               </p>
             </div>
@@ -171,23 +181,23 @@
               loading="eager"
               referrerpolicy="no-referrer"></iframe>
           {% elif space_runtime.state == 'building' %}
-            <div class="space-runtime__panel space-runtime__panel--building">
-              <p class="space-runtime__panel-title">Starting up</p>
-              <p class="space-runtime__panel-message">
+            <div class="space-runtime__panel space-runtime__panel--building fp-empty">
+              <p class="space-runtime__panel-title fp-empty__title">Starting up</p>
+              <p class="space-runtime__panel-message fp-empty__text">
                 The container is being built and started. Reload this page in a moment.
               </p>
             </div>
           {% else %}
-            <div class="space-runtime__panel space-runtime__panel--stopped">
-              <p class="space-runtime__panel-title">This Space is currently stopped</p>
-              <p class="space-runtime__panel-message">
+            <div class="space-runtime__panel space-runtime__panel--stopped fp-empty">
+              <p class="space-runtime__panel-title fp-empty__title">This Space is currently stopped</p>
+              <p class="space-runtime__panel-message fp-empty__text">
                 {% if runtime_can_control %}
                   Start the Space to load the app here.
                 {% else %}
                   The app is not running. Log in as the owner, or ask {{ owner }} to start it.
                 {% endif %}
               </p>
-              {% if runtime_can_control %}{{ runtime_action(' space-runtime__btn--lg') }}{% endif %}
+              {% if runtime_can_control %}{{ runtime_action(' space-runtime__btn--lg', 'fp-btn fp-btn--primary fp-btn--lg') }}{% endif %}
             </div>
           {% endif %}
         </section>
@@ -195,19 +205,21 @@
       {# ============== CARD TAB ============== #}
       {% elif tab_card_active %}
         {% if card_empty %}
-          <article class="empty-state">
-            <p>This {{ repo.kind }} does not have a <code>README.md</code> yet.</p>
+          <article class="fp-empty">
+            <p class="fp-empty__text">This {{ repo.kind }} does not have a <code class="fp-code">README.md</code> yet.</p>
             {% if viewer_is_owner %}
-              <p class="muted">Push one to <code>{{ repo.default_branch }}</code> to fill this tab.</p>
+              <p class="fp-empty__text">Push one to <code class="fp-code">{{ repo.default_branch }}</code> to fill this tab.</p>
             {% endif %}
           </article>
         {% else %}
-          <article class="repo-card">
-            {% if card_metadata.body_html %}
-              {{ card_metadata.body_html | safe }}
-            {% else %}
-              <p class="muted">README is empty.</p>
-            {% endif %}
+          <article class="repo-card fp-card">
+            <div class="fp-card__body fp-article">
+              {% if card_metadata.body_html %}
+                {{ card_metadata.body_html | safe }}
+              {% else %}
+                <p class="fp-text-muted">README is empty.</p>
+              {% endif %}
+            </div>
           </article>
         {% endif %}
 
@@ -216,24 +228,22 @@
         {# One source of truth for the Files-tab listing. Rendered by both
            branches below so the column inside the split layout and the
            full-width default tab present the same UI (same table, same
-           action links, same query-param carry-through). Scope to the
-           rows of the active path only: outside the split the table is
-           bordered; inside the split the column wraps a tighter variant
-           of the same table (SCSS / CSS scoped to .files-split).
+           action links, same query-param carry-through).
 
            Active-path highlight is opt-in: pass `active_path` to mark a
            row of `files-row--active`. None / "" → no highlight. #}
         {% macro files_listing(entries, files_path, files_upload_open, active_path) %}
           {% if files_path %}
-            <p class="breadcrumbs">
-              <a href="/{{ owner }}/{{ repo.name }}/files{% if files_upload_open %}?upload=1{% endif %}">/</a>
+            <p class="fp-breadcrumb">
+              <a href="/{{ owner }}/{{ repo.name }}/files{% if files_upload_open %}?upload=1{% endif %}" class="fp-breadcrumb__item">/</a>
               {% for segment in files_path.split('/') %}
                 {% set so_far = files_path.split('/')[:loop.index] | join('/') %}
-                / <a href="/{{ owner }}/{{ repo.name }}/files?path={{ so_far }}{% if files_upload_open %}&amp;upload=1{% endif %}">{{ segment }}</a>
+                / <a href="/{{ owner }}/{{ repo.name }}/files?path={{ so_far }}{% if files_upload_open %}&amp;upload=1{% endif %}" class="fp-breadcrumb__item">{{ segment }}</a>
               {% endfor %}
             </p>
           {% endif %}
-          <table class="files-table{% if active_path %} files-table--with-active{% endif %}">
+          <div class="fp-table-wrap">
+          <table class="files-table{% if active_path %} files-table--with-active{% endif %} fp-table">
             <thead>
               <tr><th>Name</th><th class="files-size">Size</th></tr>
             </thead>
@@ -249,7 +259,7 @@
                          title="View file">{{ entry.name }}</a>
                     {% endif %}
                   </td>
-                  <td class="files-size muted">
+                  <td class="files-size fp-table__num">
                     {% if entry.size_bytes is none %}-{% else %}
                       {% set size = entry.size_bytes %}
                       {% if size < 1024 %}{{ size }} B
@@ -257,13 +267,14 @@
                       {% elif size < 1024 * 1024 * 1024 %}{{ (size / (1024 * 1024)) | round(1) }} MB
                       {% else %}{{ (size / (1024 * 1024 * 1024)) | round(1) }} GB
                       {% endif %}
-                      {% if entry.lfs %} <span class="pill lfs">LFS</span>{% endif %}
+                      {% if entry.lfs %} <span class="fp-badge fp-badge--info">LFS</span>{% endif %}
                     {% endif %}
                   </td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
+          </div>
         {% endmacro %}
 
         {# Upload form: hidden by default; owner/admin reveals it via a
@@ -271,59 +282,59 @@
            When open, the toggle is replaced by a Close link. #}
         {% if viewer_is_owner or (current_user and current_user.role == 'admin') %}
           {% if files_upload_open %}
-            <section class="files-upload el-tile" aria-label="Upload files">
+            <section class="files-upload fp-card" aria-label="Upload files">
+              <div class="fp-card__body fp-stack">
               <h3 class="files-upload__title">
                 Upload files
-                <a class="files-upload__close" href="/{{ owner }}/{{ repo.name }}/files{% if files_path %}?path={{ files_path }}{% endif %}">Close</a>
+                <a class="files-upload__close fp-btn fp-btn--sub fp-btn--sm" href="/{{ owner }}/{{ repo.name }}/files{% if files_path %}?path={{ files_path }}{% endif %}">Close</a>
               </h3>
               <form method="post" action="/{{ owner }}/{{ repo.name }}/files/upload"
                     enctype="multipart/form-data" class="files-upload__form">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="path" value="{{ files_path }}">
-                <p class="files-upload__row">
-                  <label class="files-upload__label" for="files-upload-input">Choose files</label>
-                  <input id="files-upload-input" type="file" name="files" multiple required
-                         class="files-upload__input">
-                </p>
-                <p class="files-upload__row">
-                  <label class="files-upload__label" for="files-upload-message">Commit message</label>
-                  <input id="files-upload-message" type="text" name="message" maxlength="500"
+                <div class="fp-field">
+                  <label class="fp-file files-upload__label" for="files-upload-input">Choose files<input id="files-upload-input" type="file" name="files" multiple required></label>
+                </div>
+                <div class="fp-field">
+                  <label class="fp-field__label" for="files-upload-message">Commit message</label>
+                  <input id="files-upload-message" class="fp-input" type="text" name="message" maxlength="500"
                          placeholder="A short message for the commit&hellip;">
-                </p>
-                <p class="files-upload__actions">
-                  <button type="submit" class="primary">Upload</button>
+                </div>
+                <p class="files-upload__actions fp-row">
+                  <button type="submit" class="fp-btn {% if files_viewer_path %}fp-btn--sub{% else %}fp-btn--primary{% endif %}">Upload</button>
                 </p>
               </form>
               {% if files_upload_error %}
-                <p class="errors" role="alert">{{ files_upload_error }}</p>
+                <p class="fp-alert fp-alert--danger" role="alert">{{ files_upload_error }}</p>
               {% endif %}
               {% if files_uploaded_sha %}
-                <p class="files-upload__success" role="status">
+                <p class="files-upload__success fp-alert fp-alert--success" role="status">
                   Uploaded commit {{ files_uploaded_sha }}.
                 </p>
               {% endif %}
+              </div>
             </section>
           {% else %}
             <p class="files-upload-toggle">
-              <a class="files-action"
+              <a class="files-action fp-btn fp-btn--sub fp-btn--sm"
                  href="/{{ owner }}/{{ repo.name }}/files?upload=1{% if files_path %}&amp;path={{ files_path }}{% endif %}">Upload</a>
             </p>
           {% endif %}
           {% if files_edit_error %}
-            <p class="errors" role="alert">{{ files_edit_error }}</p>
+            <p class="fp-alert fp-alert--danger" role="alert">{{ files_edit_error }}</p>
           {% endif %}
           {% if files_edited_path %}
-            <p class="files-upload__success" role="status">
+            <p class="files-upload__success fp-alert fp-alert--success" role="status">
               Edited {{ files_edited_path }}.
             </p>
           {% endif %}
         {% endif %}
 
         {% if files_empty %}
-          <article class="empty-state">
-            <p>This {{ repo.kind }} has no files yet.</p>
+          <article class="fp-empty">
+            <p class="fp-empty__text">This {{ repo.kind }} has no files yet.</p>
             {% if viewer_is_owner %}
-              <p class="muted">Push commits to <code>{{ repo.default_branch }}</code> to populate the file tree.</p>
+              <p class="fp-empty__text">Push commits to <code class="fp-code">{{ repo.default_branch }}</code> to populate the file tree.</p>
             {% endif %}
           </article>
         {% elif files_viewer_path %}
@@ -333,15 +344,15 @@
              difference is the `active_path` highlight on the viewed
              file and the compact CSS scoped to `.files-split`. #}
           <div class="files-split">
-            <aside class="files-tree-column el-tile" aria-label="File tree">
+            <aside class="files-tree-column" aria-label="File tree">
               {{ files_listing(files_entries, files_path, files_upload_open, files_viewer_path) }}
             </aside>
 
-            <article class="files-viewer el-tile" aria-label="File viewer">
-              <header class="files-viewer__header">
-                <h3 class="files-viewer__title">
+            <article class="files-viewer fp-card" aria-label="File viewer">
+              <header class="files-viewer__header fp-card__header">
+                <h3 class="files-viewer__title fp-card__title">
                   {{ files_viewer_path }}
-                  <span class="muted files-viewer__meta">
+                  <span class="files-viewer__meta fp-text-sm fp-text-muted">
                     {% if files_viewer.view_exists %}
                       {% if files_viewer.view_size_bytes is not none %}{{ files_viewer.view_size_bytes }} B{% endif %}
                       {% if files_viewer.view_is_text %} (text){% else %}{% if files_viewer.view_media_kind == 'image' %} (image){% elif files_viewer.view_media_kind == 'video' %} (video){% else %} (binary){% endif %}{% endif %}
@@ -350,20 +361,21 @@
                     {% endif %}
                   </span>
                 </h3>
-                <p class="files-viewer__actions">
-                  <a class="nav-link" href="/{{ owner }}/{{ repo.name }}/files{% if files_upload_open %}?upload=1{% endif %}{% if files_path %}&amp;path={{ files_path }}{% endif %}">Close</a>
+                <p class="files-viewer__actions fp-row fp-row--tight">
+                  <a class="fp-btn fp-btn--sub fp-btn--sm" href="/{{ owner }}/{{ repo.name }}/files{% if files_upload_open %}?upload=1{% endif %}{% if files_path %}&amp;path={{ files_path }}{% endif %}">Close</a>
                   {% if files_viewer.view_exists %}
                     {% if files_viewer.view_is_text and (viewer_is_owner or (current_user and current_user.role == 'admin')) %}
-                      <a class="nav-link"
+                      <a class="fp-btn fp-btn--sub fp-btn--sm"
                          href="/{{ owner }}/{{ repo.name }}/files/view?path={{ files_viewer_path }}&amp;edit=1{% if files_upload_open %}&amp;upload=1{% endif %}">Edit</a>
                     {% endif %}
-                    <a class="nav-link" href="{{ files_viewer.view_raw_url }}" target="_blank" rel="noopener noreferrer">Open raw</a>
-                    <button type="button" class="copy-btn" data-copy-target="files-viewer-raw-url"
+                    <a class="fp-btn fp-btn--sub fp-btn--sm" href="{{ files_viewer.view_raw_url }}" target="_blank" rel="noopener noreferrer">Open raw</a>
+                    <button type="button" class="copy-btn fp-btn fp-btn--sub fp-btn--sm" data-copy-target="files-viewer-raw-url"
                             aria-label="Copy raw URL">Copy raw URL</button>
                     <pre id="files-viewer-raw-url" class="clone-url-source" aria-hidden="true">{{ files_viewer.view_raw_url }}</pre>
                   {% endif %}
                 </p>
               </header>
+              <div class="files-viewer__body fp-card__body">
               {% if files_viewer.view_exists %}
                 {# Image preview — the raw URL handles the LFS redirect. #}
                 {% if files_viewer.view_media_kind == 'image' and files_viewer.view_media_inline %}
@@ -371,11 +383,11 @@
                 {% elif files_viewer.view_media_kind == 'video' and files_viewer.view_media_inline %}
                   <video class="files-viewer__media" controls preload="metadata" src="{{ files_viewer.view_raw_url }}"></video>
                 {% elif files_viewer.view_media_kind in ('image', 'video') %}
-                  <p class="muted files-viewer__binary">
+                  <p class="files-viewer__binary fp-text-sm fp-text-muted">
                     Media file over the inline preview cap (larger than {{ files_viewer.view_media_cap_bytes }} B). Download instead.
                   </p>
                   <p class="files-viewer__binary-link">
-                    <a class="primary files-viewer__download"
+                    <a class="files-viewer__download fp-btn fp-btn--primary"
                        href="{{ files_viewer.view_raw_url }}" download>Download</a>
                   </p>
                 {% elif files_viewer.view_is_text %}
@@ -384,56 +396,57 @@
                           class="files-viewer__edit">
                       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                       <input type="hidden" name="path" value="{{ files_viewer_path }}">
-                      <p class="files-viewer__edit-row">
-                        <label class="files-upload__label" for="files-viewer-new-path">Path</label>
-                        <input id="files-viewer-new-path" type="text" name="new_path"
+                      <div class="files-viewer__edit-row fp-field">
+                        <label class="fp-field__label" for="files-viewer-new-path">Path</label>
+                        <input id="files-viewer-new-path" class="files-viewer__path-input fp-input" type="text" name="new_path"
                                value="{{ files_viewer_path }}" maxlength="500"
-                               class="files-viewer__path-input"
                                spellcheck="false"
                                aria-describedby="files-viewer-rename-hint">
-                        <span id="files-viewer-rename-hint" class="muted files-viewer__rename-hint">
+                        <span id="files-viewer-rename-hint" class="fp-field__hint">
                           Change the path to rename the file. Existing files cannot be overwritten.
                         </span>
-                      </p>
-                      <label class="visually-hidden" for="files-viewer-content">Edit {{ files_viewer_path }}</label>
-                      <textarea id="files-viewer-content" name="content" rows="20"
-                                class="files-viewer__textarea"
+                      </div>
+                      <div class="fp-field">
+                      <label class="fp-field__label fp-sr-only" for="files-viewer-content">Edit {{ files_viewer_path }}</label>
+                      <textarea id="files-viewer-content" class="files-viewer__textarea fp-textarea" name="content" rows="20"
                                 spellcheck="false">{{ files_viewer.view_text }}</textarea>
-                      <p class="files-viewer__edit-row">
-                        <label class="files-upload__label" for="files-viewer-message">Commit message</label>
-                        <input id="files-viewer-message" type="text" name="message" maxlength="500"
+                      </div>
+                      <div class="files-viewer__edit-row fp-field">
+                        <label class="fp-field__label" for="files-viewer-message">Commit message</label>
+                        <input id="files-viewer-message" class="fp-input" type="text" name="message" maxlength="500"
                                placeholder="Edit {{ files_viewer_path }}">
-                      </p>
-                      <p class="files-viewer__edit-actions">
-                        <button type="submit" class="primary">Save changes</button>
-                        <a class="nav-link"
+                      </div>
+                      <p class="files-viewer__edit-actions fp-row fp-row--tight">
+                        <button type="submit" class="fp-btn fp-btn--primary">Save changes</button>
+                        <a class="fp-btn fp-btn--ghost"
                            href="/{{ owner }}/{{ repo.name }}/files/view?path={{ files_viewer_path }}{% if files_upload_open %}&amp;upload=1{% endif %}">Cancel</a>
-                        <span class="muted files-viewer__edit-hint">
+                        <span class="files-viewer__edit-hint fp-text-sm fp-text-muted">
                           Text files up to 1 MiB.
                         </span>
                       </p>
                     </form>
                   {% else %}
-                    <pre class="files-viewer__pre"><code>{{ files_viewer.view_text }}</code></pre>
+                    <pre class="files-viewer__pre fp-code-block"><code>{{ files_viewer.view_text }}</code></pre>
                     {% if files_viewer.view_truncated %}
-                      <p class="muted">Content truncated at 1 MiB; download the raw file for the rest.</p>
+                      <p class="fp-text-sm fp-text-muted">Content truncated at 1 MiB; download the raw file for the rest.</p>
                     {% endif %}
                   {% endif %}
                 {% else %}
-                  <p class="muted files-viewer__binary">
+                  <p class="files-viewer__binary fp-text-sm fp-text-muted">
                     Binary or non-text content.
                     {% if files_viewer.view_size_bytes and files_viewer.view_size_bytes > 1048576 %}
                       Larger than 1 MiB &mdash; download instead of preview.
                     {% endif %}
                   </p>
                   <p class="files-viewer__binary-link">
-                    <a class="primary files-viewer__download"
+                    <a class="files-viewer__download fp-btn fp-btn--primary"
                        href="{{ files_viewer.view_raw_url }}" download>Download</a>
                   </p>
                 {% endif %}
               {% else %}
-                <p class="empty-state">File not found at this path.</p>
+                <p class="fp-empty__text">File not found at this path.</p>
               {% endif %}
+              </div>
             </article>
           </div>
         {% else %}
@@ -449,27 +462,29 @@
              the repo. The data comes from `list_likes` (loaded in
              `_render_repo_page`) and is gated by repo visibility, so
              anonymous viewers only see the roster on public repos. #}
-          <section class="likes-roster el-tile" aria-label="Liked by">
-            <h3 class="likes-roster__title">Liked by</h3>
+          <section class="likes-roster fp-card" aria-label="Liked by">
+            <div class="fp-card__body fp-stack fp-stack--tight">
+            <h3 class="likes-roster__title fp-text-xl">Liked by</h3>
             {% if likes_users %}
-              <ul class="likes-roster__list">
+              <ul class="likes-roster__list fp-row fp-row--tight">
                 {% for liker in likes_users %}
                   <li class="likes-roster__chip">
-                    <a href="/{{ liker.username }}" class="likes-roster__link" title="{{ liker.display_name or liker.username }}">
-                      <span class="avatar likes-roster__avatar" aria-hidden="true">{{ liker.username[0]|upper }}</span>
+                    <a href="/{{ liker.username }}" class="likes-roster__link fp-chip" title="{{ liker.display_name or liker.username }}">
+                      <span class="likes-roster__avatar fp-avatar fp-avatar--sm" aria-hidden="true">{{ liker.username[0]|upper }}</span>
                       <span class="likes-roster__name">{{ liker.username }}</span>
                     </a>
                   </li>
                 {% endfor %}
                 {% if likes_overflow_count > 0 %}
                   <li class="likes-roster__chip likes-roster__chip--more">
-                    <span class="muted">+{{ likes_overflow_count }} more</span>
+                    <span class="fp-badge fp-badge--neutral">+{{ likes_overflow_count }} more</span>
                   </li>
                 {% endif %}
               </ul>
             {% else %}
-              <p class="likes-roster__empty muted">No likes yet.</p>
+              <p class="likes-roster__empty fp-empty__text">No likes yet.</p>
             {% endif %}
+            </div>
           </section>
 
           {# Threaded comments — one level of nesting (replies to replies are
@@ -478,18 +493,18 @@
              replies; a reply form (small textarea + Reply button)
              appears under each top-level comment for logged-in
              viewers. #}
-          <h3 class="comments-section__heading">Comments</h3>
+          <h3 class="comments-section__heading fp-text-xl">Comments</h3>
           {% if threads %}
-            <ul class="comments-list">
+            <ul class="comments-list fp-list">
               {% for thread in threads %}
                 <li class="comment-thread">
-                  <article class="comment comment--top">
-                    <a href="/{{ thread.top.author }}" class="profile-chip comment__author">
-                      <span class="avatar">{{ thread.top.author[0]|upper }}</span>
+                  <article class="comment comment--top fp-list__item">
+                    <a href="/{{ thread.top.author }}" class="comment__author fp-user-row">
+                      <span class="fp-avatar fp-avatar--sm">{{ thread.top.author[0]|upper }}</span>
                       <span class="username">{{ thread.top.author }}</span>
                     </a>
                     <p class="comment__body">{{ thread.top.body }}</p>
-                    <p class="comment__meta muted">
+                    <p class="comment__meta fp-text-xs fp-text-muted">
                       {{ thread.top.created_at.strftime('%Y-%m-%d %H:%M') if thread.top.created_at else '' }}
                     </p>
                   </article>
@@ -497,13 +512,13 @@
                   {% if thread.replies %}
                     <ul class="comment-replies">
                       {% for reply in thread.replies %}
-                        <li class="comment comment--reply">
-                          <a href="/{{ reply.author }}" class="profile-chip comment__author">
-                            <span class="avatar">{{ reply.author[0]|upper }}</span>
+                        <li class="comment comment--reply fp-list__item">
+                          <a href="/{{ reply.author }}" class="comment__author fp-user-row">
+                            <span class="fp-avatar fp-avatar--sm">{{ reply.author[0]|upper }}</span>
                             <span class="username">{{ reply.author }}</span>
                           </a>
                           <p class="comment__body">{{ reply.body }}</p>
-                          <p class="comment__meta muted">
+                          <p class="comment__meta fp-text-xs fp-text-muted">
                             {{ reply.created_at.strftime('%Y-%m-%d %H:%M') if reply.created_at else '' }}
                           </p>
                         </li>
@@ -515,12 +530,14 @@
                     <form method="post" action="/{{ owner }}/{{ repo.name }}/comments" class="comment-reply-form">
                       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                       <input type="hidden" name="parent_id" value="{{ thread.top.id }}">
-                      <label for="reply-body-{{ thread.top.id }}" class="visually-hidden">Reply to {{ thread.top.author }}</label>
-                      <textarea id="reply-body-{{ thread.top.id }}" name="body" rows="2"
+                      <div class="fp-field">
+                      <label for="reply-body-{{ thread.top.id }}" class="fp-field__label fp-sr-only">Reply to {{ thread.top.author }}</label>
+                      <textarea id="reply-body-{{ thread.top.id }}" class="fp-textarea" name="body" rows="2"
                                 maxlength="4000" required
                                 placeholder="Reply to {{ thread.top.author }}&hellip;"></textarea>
-                      <p class="form-actions">
-                        <button type="submit" class="primary comment-reply-form__btn">Reply</button>
+                      </div>
+                      <p class="fp-row fp-row--tight">
+                        <button type="submit" class="comment-reply-form__btn fp-btn fp-btn--sub fp-btn--sm">Reply</button>
                       </p>
                     </form>
                   {% endif %}
@@ -528,96 +545,109 @@
               {% endfor %}
             </ul>
           {% else %}
-            <article class="empty-state">
-              <p>No comments yet. Be the first to share what you think.</p>
+            <article class="fp-empty">
+              <p class="fp-empty__text">No comments yet. Be the first to share what you think.</p>
             </article>
           {% endif %}
 
           {% if current_user %}
-            <form method="post" action="/{{ owner }}/{{ repo.name }}/comments" class="comment-composer">
+            <form method="post" action="/{{ owner }}/{{ repo.name }}/comments" class="comment-composer fp-card">
+              <div class="fp-card__body fp-stack">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <label for="comment-body" class="comment-composer__label">Write a comment</label>
-              <textarea id="comment-body" name="body" rows="4" maxlength="4000" required placeholder="Share your thoughts&hellip;"></textarea>
-              <p class="form-actions">
-                <button type="submit" class="primary">Post</button>
+              <div class="fp-field">
+              <label for="comment-body" class="comment-composer__label fp-field__label">Write a comment</label>
+              <textarea id="comment-body" class="fp-textarea" name="body" rows="4" maxlength="4000" required placeholder="Share your thoughts&hellip;"></textarea>
+              </div>
+              <p class="fp-row fp-row--tight">
+                <button type="submit" class="fp-btn fp-btn--primary">Post</button>
               </p>
+              </div>
             </form>
           {% else %}
-            <article class="empty-state comment-login-hint">
-              <p><a href="/login?next=/{{ owner }}/{{ repo.name }}/community">Log in</a> to join the discussion.</p>
+            <article class="comment-login-hint fp-empty">
+              <p class="fp-empty__text"><a href="/login?next=/{{ owner }}/{{ repo.name }}/community">Log in</a> to join the discussion.</p>
             </article>
           {% endif %}
         </section>
 
       {# ============== SETTINGS TAB (owner/admin only) ============== #}
       {% elif tab_settings_active %}
-        <article class="repo-card settings-form" aria-label="Repository settings">
-          <h2>Settings</h2>
-          <p class="muted">
+        <article class="repo-card settings-form fp-card" aria-label="Repository settings">
+          <div class="fp-card__body fp-stack">
+          <h2 class="fp-text-xl">Settings</h2>
+          <p class="fp-text-muted">
             Visibility, description, and accent color. Renames are not supported
             because they would invalidate the clone URL and every downstream
             consumer pointing at the old name.
           </p>
 
-          {% if settings_error %}<div class="errors" role="alert">{{ settings_error }}</div>{% endif %}
+          {% if settings_error %}<div class="fp-alert fp-alert--danger" role="alert">{{ settings_error }}</div>{% endif %}
           {% if settings_saved %}
-            <div class="settings-form__success" role="status">Settings saved.</div>
+            <div class="settings-form__success fp-alert fp-alert--success" role="status">Settings saved.</div>
           {% endif %}
 
           <form method="post" action="/{{ owner }}/{{ repo.name }}/settings">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
 
-            <label for="settings-name">Name</label>
-            <div class="settings-form__read-only">
-              <span class="settings-form__read-only-code">{{ repo.name }}</span>
-              <span class="muted">Renames are not supported yet.</span>
+            <div class="fp-field">
+              <label class="fp-field__label" for="settings-name">Name</label>
+              <div class="settings-form__read-only fp-row fp-row--tight">
+                <span class="settings-form__read-only-code fp-code">{{ repo.name }}</span>
+                <span class="fp-text-sm fp-text-muted">Renames are not supported yet.</span>
+              </div>
             </div>
 
-            <label for="settings-visibility">Visibility</label>
-            <select id="settings-visibility" name="visibility" required>
-              <option value="public" {% if form_visibility == 'public' %}selected{% endif %}>Public (everyone)</option>
-              <option value="private" {% if form_visibility == 'private' %}selected{% endif %}>Private (only you)</option>
-            </select>
-            <p class="help">Public repos appear in the catalog and can be cloned anonymously. Private repos require authentication and are invisible to non-owners.</p>
+            <div class="fp-field">
+              <label class="fp-field__label" for="settings-visibility">Visibility</label>
+              <select id="settings-visibility" class="fp-select" name="visibility" required>
+                <option value="public" {% if form_visibility == 'public' %}selected{% endif %}>Public (everyone)</option>
+                <option value="private" {% if form_visibility == 'private' %}selected{% endif %}>Private (only you)</option>
+              </select>
+              <p class="fp-field__hint">Public repos appear in the catalog and can be cloned anonymously. Private repos require authentication and are invisible to non-owners.</p>
+            </div>
 
-            <label for="settings-description">Description</label>
-            <textarea id="settings-description" name="description" rows="4"
-                      maxlength="500"
-                      placeholder="A short summary of what this {{ repo.kind }} contains&hellip;">{{ form_description }}</textarea>
-            <p class="help">Up to 500 characters. Plain text; line breaks are preserved.</p>
+            <div class="fp-field">
+              <label class="fp-field__label" for="settings-description">Description</label>
+              <textarea id="settings-description" class="fp-textarea" name="description" rows="4"
+                        maxlength="500"
+                        placeholder="A short summary of what this {{ repo.kind }} contains&hellip;">{{ form_description }}</textarea>
+              <p class="fp-field__hint">Up to 500 characters. Plain text; line breaks are preserved.</p>
+            </div>
 
-            <label for="settings-color">Accent color</label>
-            <select id="settings-color" name="color">
-              {% for entry in color_palette %}
-                <option value="{{ entry.value }}"
-                        {% if (form_color or '') == entry.value %}selected{% endif %}
-                        {% if entry.hex %}style="background-color: {{ entry.hex }}"{% endif %}>
-                  {{ entry.label }}{% if entry.hex %} ({{ entry.hex }}){% endif %}
-                </option>
-              {% endfor %}
-            </select>
-            <p class="help">Soft tint shown on catalog cards and the repo header. Pick <em>None</em> to clear it.</p>
+            <div class="fp-field">
+              <label class="fp-field__label" for="settings-color">Accent color</label>
+              <select id="settings-color" class="fp-select" name="color">
+                {% for entry in color_palette %}
+                  <option value="{{ entry.value }}"
+                          {% if (form_color or '') == entry.value %}selected{% endif %}
+                          {% if entry.hex %}style="background-color: {{ entry.hex }}"{% endif %}>
+                    {{ entry.label }}{% if entry.hex %} ({{ entry.hex }}){% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+              <p class="fp-field__hint">Soft tint shown on catalog cards and the repo header. Pick <em>None</em> to clear it.</p>
+            </div>
 
-            <p class="form-actions">
-              <button type="submit" class="primary">Save changes</button>
-              <a class="nav-link" href="/{{ owner }}/{{ repo.name }}">Cancel</a>
+            <p class="fp-row fp-row--tight">
+              <button type="submit" class="fp-btn fp-btn--primary">Save changes</button>
+              <a class="fp-btn fp-btn--ghost" href="/{{ owner }}/{{ repo.name }}">Cancel</a>
             </p>
           </form>
+          </div>
         </article>
       {% endif %}
 
     </div>
 
     {# ------------------------------------------------------------------------
-     * Right sidebar — BLP square tiles; each tile is its own 2px-bordered
-     * element tile (permanent-selection exception does NOT apply here;
-     * these never take hover-fill, only border hover per §5.1).
+     * Right sidebar — a stack of FlatPlanet cards.
      * ------------------------------------------------------------------------ #}
-    <aside class="repo-sidebar" aria-label="Repository metadata">
-      <section class="repo-sidebar__tile">
-        <h3>Downloads</h3>
-        <p class="repo-sidebar__metric">{{ repo.downloads_count }}</p>
-        <p class="muted">all-time git clones + fetches</p>
+    <aside class="repo-sidebar fp-stack" aria-label="Repository metadata">
+      <section class="repo-sidebar__tile fp-card">
+        <div class="fp-card__body fp-stack fp-stack--tight">
+        <h3 class="fp-text-xs fp-text-uppercase fp-text-muted">Downloads</h3>
+        <p class="repo-sidebar__metric fp-kpi"><span class="fp-kpi__value">{{ repo.downloads_count }}</span><span class="fp-kpi__label">all-time git clones + fetches</span></p>
+        </div>
       </section>
 
       {# Compact reminder only. The embedded app, the status chip and
@@ -625,163 +655,115 @@
          tile drops the iframe and links across instead. Hidden entirely
          on the Runtime tab itself (the layout collapses there). #}
       {% if space_runtime and not tab_runtime_active %}
-        <section class="repo-sidebar__tile repo-sidebar__tile--runtime" aria-label="Space runtime status">
-          <h3>Runtime</h3>
-          <p class="repo-sidebar__runtime-state">
-            <span class="repo-sidebar__runtime-chip repo-sidebar__runtime-chip--{{ space_runtime.state }}">{{ space_runtime.state }}</span>
-            <span class="repo-sidebar__runtime-sdk">sdk: {{ space_runtime.sdk }}</span>
+        <section class="repo-sidebar__tile repo-sidebar__tile--runtime fp-card" aria-label="Space runtime status">
+          <div class="fp-card__body fp-stack fp-stack--tight">
+          <h3 class="fp-text-xs fp-text-uppercase fp-text-muted">Runtime</h3>
+          <p class="repo-sidebar__runtime-state fp-row fp-row--tight">
+            <span class="repo-sidebar__runtime-chip repo-sidebar__runtime-chip--{{ space_runtime.state }} fp-badge fp-badge--{{ runtime_state_variant }} fp-badge--dot">{{ space_runtime.state }}</span>
+            <span class="repo-sidebar__runtime-sdk fp-text-sm fp-text-muted">sdk: {{ space_runtime.sdk }}</span>
           </p>
-          <p class="muted repo-sidebar__runtime-message">{{ space_runtime.message }}</p>
+          <p class="repo-sidebar__runtime-message fp-text-sm fp-text-muted">{{ space_runtime.message }}</p>
           {% if space_runtime.state == 'running' and space_runtime.url %}
             <p class="repo-sidebar__runtime-open">
-              <a class="new-btn repo-sidebar__runtime-open-link" href="{{ space_runtime.url }}" target="_blank" rel="noopener noreferrer">
+              <a class="repo-sidebar__runtime-open-link fp-btn fp-btn--sub fp-btn--sm" href="{{ space_runtime.url }}" target="_blank" rel="noopener noreferrer">
                 Open the Space
               </a>
             </p>
           {% endif %}
           {% if space_runtime.runtime_enabled and (viewer_is_owner or current_user and current_user.role == 'admin') %}
-            <p class="repo-sidebar__runtime-actions">
+            <p class="repo-sidebar__runtime-actions fp-row fp-row--tight">
               {% if space_runtime.state == 'running' %}
                 <form method="post" action="/{{ owner }}/{{ repo.name }}/space/stop" class="inline">
                   <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                  <button type="submit" class="run-btn run-btn--stop">Stop</button>
+                  <button type="submit" class="run-btn run-btn--stop fp-btn fp-btn--danger fp-btn--sm">Stop</button>
                 </form>
               {% else %}
                 <form method="post" action="/{{ owner }}/{{ repo.name }}/space/start" class="inline">
                   <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                  <button type="submit" class="run-btn run-btn--start">Start</button>
+                  <button type="submit" class="run-btn run-btn--start fp-btn fp-btn--sub fp-btn--sm">Start</button>
                 </form>
               {% endif %}
             </p>
           {% elif not space_runtime.runtime_enabled %}
-            <p class="muted repo-sidebar__runtime-hint">
+            <p class="repo-sidebar__runtime-hint fp-text-sm fp-text-muted">
               The Space runtime is disabled. An operator must set
-              <code>OUTO_SPACES_RUNTIME_ENABLED=true</code> on the server.
+              <code class="fp-code">OUTO_SPACES_RUNTIME_ENABLED=true</code> on the server.
             </p>
           {% endif %}
+          </div>
         </section>
       {% endif %}
 
-      <section class="repo-sidebar__tile">
-        <h3>{{ tab_sidebar_label }}</h3>
+      <section class="repo-sidebar__tile fp-card">
+        <div class="fp-card__body fp-stack fp-stack--tight">
+        <h3 class="fp-text-xs fp-text-uppercase fp-text-muted">{{ tab_sidebar_label }}</h3>
         {% if sidebar_info_rows %}
-          <dl class="repo-sidebar__list">
+          <dl class="repo-sidebar__list fp-kv">
             {% for label, value in sidebar_info_rows %}
               <dt>{{ label }}</dt>
               <dd>{{ value }}</dd>
             {% endfor %}
           </dl>
         {% else %}
-          <p class="muted">No metadata yet. Add a YAML front matter block to your README.</p>
+          <p class="fp-text-sm fp-text-muted">No metadata yet. Add a YAML front matter block to your README.</p>
         {% endif %}
+        </div>
       </section>
 
-      <section class="repo-sidebar__tile">
-        <h3>Collections</h3>
-        <p class="muted">Collections are not available yet.</p>
+      <section class="repo-sidebar__tile fp-card">
+        <div class="fp-card__body fp-stack fp-stack--tight">
+        <h3 class="fp-text-xs fp-text-uppercase fp-text-muted">Collections</h3>
+        <p class="fp-text-sm fp-text-muted">Collections are not available yet.</p>
+        </div>
       </section>
 
-      <section class="repo-sidebar__tile repo-sidebar__tile--owner">
-        <h3>Owner</h3>
-        <a href="/{{ owner }}" class="profile-chip repo-sidebar__owner-chip">
-          <span class="avatar">{{ owner[0]|upper }}</span>
+      <section class="repo-sidebar__tile repo-sidebar__tile--owner fp-card">
+        <div class="fp-card__body fp-stack fp-stack--tight">
+        <h3 class="fp-text-xs fp-text-uppercase fp-text-muted">Owner</h3>
+        <a href="/{{ owner }}" class="repo-sidebar__owner-chip fp-user-row">
+          <span class="fp-avatar fp-avatar--sm">{{ owner[0]|upper }}</span>
           <span class="username">{{ owner }}</span>
         </a>
         {% if owner_display_name %}
-          <p class="muted repo-sidebar__owner-name">{{ owner_display_name }}</p>
+          <p class="repo-sidebar__owner-name fp-text-sm fp-text-muted">{{ owner_display_name }}</p>
         {% endif %}
         {% if viewer_is_owner %}
-          <p class="muted">That's you.</p>
+          <p class="fp-text-sm fp-text-muted">That's you.</p>
         {% elif current_user %}
           <form method="post" action="/{{ owner }}/follow" class="inline repo-sidebar__follow-form">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-            <button type="submit" class="follow-btn follow-btn--sm{% if viewer_following_owner %} follow-btn--active{% endif %}" aria-pressed="{{ 'true' if viewer_following_owner else 'false' }}">
+            <button type="submit" class="follow-btn follow-btn--sm{% if viewer_following_owner %} follow-btn--active{% endif %} fp-btn fp-btn--sub fp-btn--sm{% if viewer_following_owner %} fp-btn--sub--accent{% endif %}" aria-pressed="{{ 'true' if viewer_following_owner else 'false' }}">
               <span class="follow-btn__label">{% if viewer_following_owner %}Following{% else %}Follow{% endif %}</span>
-              <span class="follow-btn__count follow-count">{{ follower_count_value }}</span>
+              <span class="follow-btn__count follow-count fp-badge fp-badge--neutral">{{ follower_count_value }}</span>
             </button>
           </form>
         {% else %}
-          <button type="button" class="follow-btn follow-btn--sm follow-btn--disabled" disabled title="Log in to follow" aria-disabled="true">
+          <button type="button" class="follow-btn follow-btn--sm follow-btn--disabled fp-btn fp-btn--sub fp-btn--sm" disabled title="Log in to follow" aria-disabled="true">
             <span class="follow-btn__label">Follow</span>
-            <span class="follow-btn__count follow-count">{{ follower_count_value }}</span>
+            <span class="follow-btn__count follow-count fp-badge fp-badge--neutral">{{ follower_count_value }}</span>
           </button>
         {% endif %}
+        </div>
       </section>
     </aside>
   </div>
 
   <style>
     /* ============================================================
-     * Repo page — BLP-compatible page-local chrome.
-     * Square 2px tiles for sections, capsule buttons, no gradients.
-     * Tile hover = border only (spec §5.1, instant 0s transition).
+     * Repo page — layout glue only (grid, flex, gap, position, width,
+     * breakpoints, overflow). Colour, radius, border, shadow and hover
+     * come from the FlatPlanet classes in the markup.
      * ============================================================ */
+    form.inline { display: inline; }
 
-    .repo-header {
-      display: flex;
-      align-items: center;
-      gap: var(--gap-tile);
-      flex-wrap: wrap;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 16px 20px;
-      transition: border-color var(--t-tile);
-    }
-    .repo-header:hover { border-color: var(--color-main); }
-    .repo-header__title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      flex: 1;
-      min-width: 0;
-    }
-    .repo-header h1 {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      display: inline-flex;
-      align-items: baseline;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .repo-header__owner {
-      color: var(--text-sub);
-      font-weight: 600;
-    }
-    .repo-header__owner:hover { color: var(--color-main); text-decoration: none; }
-    .repo-header__slash { color: var(--text-sub); }
-    .repo-header__name { color: var(--text); }
-    .repo-header__actions {
-      display: flex;
-      align-items: center;
-      gap: var(--gap-tile);
-      flex-wrap: wrap;
-    }
+    /* Header — the owner/name block and the action row share one card
+     * body; the hidden clone source is positioned against this card. */
+    .repo-header { position: relative; }
+    .repo-header__title { flex: 1 1 auto; min-width: 0; }
+    .repo-header h1 { display: inline-flex; align-items: baseline; gap: var(--fp-space-1); flex-wrap: wrap; }
+    .repo-header__name { overflow-wrap: anywhere; }
+    .like-btn__icon { line-height: 1; }
 
-    /* Copy button — empty capsule, matches existing copy-btn style. */
-    .copy-btn {
-      display: inline-flex;
-      align-items: center;
-      height: 32px;
-      padding: 0 14px;
-      font: 500 13px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .copy-btn:hover { border-color: var(--color-main); color: var(--color-main); }
-    .copy-btn:active,
-    .copy-btn:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
     /* Hidden source element — the copy button reads its textContent. */
     .clone-url-source {
       position: absolute;
@@ -792,809 +774,159 @@
       overflow: hidden;
     }
 
-    /* Like capsule — empty by default, filled when viewer liked. */
-    .like-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 32px;
-      padding: 0 14px;
-      font: 500 13px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .like-btn:hover { border-color: var(--color-main); color: var(--color-main); }
-    .like-btn:active,
-    .like-btn:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
-    .like-btn__icon { font-size: 14px; line-height: 1; }
-    .like-btn__count {
-      display: inline-block;
-      min-width: 18px;
-      padding: 0 4px;
-      font: 600 12px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text-sub);
-      background: var(--blp-paper-blue);
-      border-radius: var(--radius-pill);
-      text-align: center;
-    }
-    /* Filled-state: the viewer has liked — same capsule but filled bg. */
-    .like-btn--active {
-      background: var(--color-main);
-      border-color: var(--color-main);
-      color: var(--tile-bg);
-    }
-    .like-btn--active .like-btn__count {
-      background: var(--tile-bg);
-      color: var(--color-main);
-    }
-    .like-btn--active:hover {
-      background: var(--el-hover);
-      border-color: var(--el-hover);
-      color: var(--tile-bg);
-    }
-    .like-btn--active:active,
-    .like-btn--active:focus-visible {
-      background: var(--el-active);
-      border-color: var(--el-active);
-      color: var(--tile-bg);
-      outline: none;
-    }
-    /* Disabled state for anonymous viewers. */
-    .like-btn--disabled {
-      cursor: not-allowed;
-      opacity: 0.7;
-    }
-    .like-btn--disabled:hover { border-color: var(--color-inactive); color: var(--text); }
-
-    /* Follow capsule — same pattern as like-btn. */
-    .follow-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 32px;
-      padding: 0 14px;
-      font: 500 13px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .follow-btn:hover { border-color: var(--color-main); color: var(--color-main); }
-    .follow-btn:active,
-    .follow-btn:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
-    .follow-btn__count {
-      display: inline-block;
-      min-width: 18px;
-      padding: 0 4px;
-      font: 600 12px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text-sub);
-      background: var(--blp-paper-blue);
-      border-radius: var(--radius-pill);
-      text-align: center;
-    }
-    .follow-btn--active {
-      background: var(--color-main);
-      border-color: var(--color-main);
-      color: var(--tile-bg);
-    }
-    .follow-btn--active .follow-btn__count {
-      background: var(--tile-bg);
-      color: var(--color-main);
-    }
-    .follow-btn--active:hover {
-      background: var(--el-hover);
-      border-color: var(--el-hover);
-      color: var(--tile-bg);
-    }
-    .follow-btn--active:active,
-    .follow-btn--active:focus-visible {
-      background: var(--el-active);
-      border-color: var(--el-active);
-      color: var(--tile-bg);
-      outline: none;
-    }
-    .follow-btn--disabled {
-      cursor: not-allowed;
-      opacity: 0.7;
-    }
-    .follow-btn--disabled:hover { border-color: var(--color-inactive); color: var(--text); }
-    .follow-btn--sm { height: 28px; padding: 0 12px; font-size: 12px; }
-
-    /* Tabs — capsule pills; the active one is filled (permanent-selection). */
-    .repo-tabs {
-      display: flex;
-      gap: var(--gap-tile);
-      margin: 16px 0 0;
-      flex-wrap: wrap;
-    }
-    .tabs__link {
-      display: inline-flex;
-      align-items: center;
-      height: 32px;
-      padding: 0 14px;
-      font: 500 13px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .tabs__link:hover { border-color: var(--color-main); color: var(--color-main); text-decoration: none; }
-    .tabs__link--active {
-      background: var(--color-main);
-      border-color: var(--color-main);
-      color: var(--tile-bg);
-    }
-    .tabs__link--active:hover {
-      background: var(--el-hover);
-      border-color: var(--el-hover);
-      color: var(--tile-bg);
-    }
-
     /* Two-column main + sidebar; stacks on narrow screens. */
     .repo-layout {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 280px;
-      gap: var(--gap-tile);
-      margin-top: 16px;
+      gap: var(--fp-space-4);
+      margin-top: var(--fp-space-4);
     }
-    @media (max-width: 900px) {
-      .repo-layout { grid-template-columns: minmax(0, 1fr); }
-    }
-    .repo-layout__main { min-width: 0; }
-
-    /* Card tab — content panel (BLP square tile, instant border hover). */
-    .repo-card {
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 24px;
-      line-height: 1.6;
-      transition: border-color var(--t-tile);
-    }
-    .repo-card:hover { border-color: var(--color-main); }
-    .settings-form__success {
-      margin: 16px 0; padding: 12px 16px;
-      color: var(--blp-deep-green); background: var(--blp-paper-lime);
-      border: var(--border-el) solid var(--blp-paper-green); border-radius: 0; font-size: 13px;
-    }
-    .settings-form__read-only { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
-    .settings-form__read-only-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
-      background: var(--blp-paper-blue); border: var(--border-el) solid var(--blp-light-blue); padding: 4px 10px;
-    }
-    .settings-form label { display: block; font-weight: 600; margin-top: 16px; }
-    .settings-form .help { margin-top: 4px; }
-    .repo-card h1, .repo-card h2, .repo-card h3 {
-      letter-spacing: -0.01em;
-      margin: 16px 0 8px;
-    }
-    .repo-card h1:first-child, .repo-card h2:first-child { margin-top: 0; }
-    .repo-card p { margin: 8px 0; }
-    .repo-card code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px;
-      background: var(--blp-paper-blue);
-      border: var(--border-el) solid var(--blp-light-blue);
-      padding: 1px 6px;
-      border-radius: 0;
-    }
-    /* Inline-code chip styling is for prose `code` only — inside a fenced
-       block the <pre> owns the background (dark), so the chip look must not
-       leak in (it painted unreadable light boxes over each code line). */
-    .repo-card pre code {
-      background: none;
-      border: none;
-      padding: 0;
-    }
-    .repo-card pre {
-      margin: 12px 0;
-    }
-
-    /* Files tab — directory listing as a table (square, 0 radius). */
-    .files-table {
-      width: 100%;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      border-collapse: collapse;
-      transition: border-color var(--t-tile);
-    }
-    .files-table:hover { border-color: var(--color-main); }
-    .files-table th { padding: 10px 14px; }
-    .files-table td { padding: 10px 14px; }
-    .files-table tbody tr { transition: background var(--t-base); }
-    .files-table tbody tr:hover { background: var(--blp-paper-blue-2); }
-    .files-table .files-size { text-align: right; white-space: nowrap; }
-    .files-link {
-      font-weight: 600;
-      color: var(--color-main);
-    }
-    .files-link:hover { color: var(--el-hover); text-decoration: underline; }
-    .files-name { color: var(--text); }
-
-    /* File-row action capsules — same empty-element pattern as the
-     * navbar links; they sit on the row but the row's hover background
-     * stays neutral. */
-    .files-action {
-      display: inline-flex;
-      align-items: center;
-      height: 26px;
-      padding: 0 10px;
-      font: 500 12px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      text-decoration: none;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .files-action:hover {
-      border-color: var(--color-main);
-      color: var(--color-main);
-      text-decoration: none;
-    }
-    .files-action:active,
-    .files-action:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
-
-    /* Upload tile — owner-only. BLP element tile + capsule inputs/button. */
-    .files-upload {
-      margin-top: 16px;
-      padding: 16px;
-    }
-    .files-upload__title {
-      margin: 0 0 12px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      color: var(--text-sub);
-    }
-    .files-upload__row {
-      margin: 8px 0;
+    .repo-layout__main {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: var(--fp-space-4);
+      min-width: 0;
     }
-    .files-upload__label {
-      display: block;
-      margin: 0;
-      font-weight: 500;
-      font-size: 13px;
-    }
-    .files-upload__input { height: auto; padding: 6px 10px; }
-    .files-upload__actions { margin-top: 12px; display: flex; gap: 8px; align-items: center; }
-    .files-upload__success {
-      margin: 8px 0 0;
-      padding: 10px 12px;
-      color: var(--blp-deep-green);
-      background: var(--blp-paper-lime);
-      border: var(--border-el) solid var(--blp-paper-green);
-      font-size: 13px;
-    }
+    .repo-sidebar { min-width: 0; }
 
-    /* File viewer panel — below the file tree. BLP square tile. */
-    .files-viewer {
-      margin-top: 16px;
-      padding: 16px;
-    }
-    .files-viewer__header {
+    /* Files tab — directory listing. */
+    .files-size { text-align: right; white-space: nowrap; }
+    .files-name { overflow-wrap: anywhere; }
+    /* Clipping glue: the wrap has a 36px radius and hides its overflow, so
+       the square header band is cut at the corners without this. */
+    .files-table thead th:first-child { border-top-left-radius: var(--fp-radius); }
+    .files-table thead th:last-child { border-top-right-radius: var(--fp-radius); }
+
+    /* Upload panel. */
+    .files-upload__title {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
+      gap: var(--fp-space-4);
       flex-wrap: wrap;
-      margin-bottom: 12px;
     }
-    .files-viewer__title {
-      margin: 0;
-      font-size: 15px;
-      word-break: break-all;
-    }
-    .files-viewer__meta { font-weight: 400; margin-left: 8px; font-size: 12px; }
-    .files-viewer__actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
-    .files-viewer__pre {
-      max-height: 600px;
-      overflow: auto;
-      margin: 0;
-    }
+    .files-upload form { display: flex; flex-direction: column; gap: var(--fp-space-4); }
+    .files-upload-toggle { display: flex; align-items: center; gap: var(--fp-space-2); }
+
+    /* File viewer panel. */
+    .files-viewer__header { align-items: flex-start; }
+    .files-viewer__title { overflow-wrap: break-word; }
+    .files-viewer__body { display: flex; flex-direction: column; gap: var(--fp-space-4); }
+    .files-viewer__pre { max-height: 600px; overflow: auto; }
     .files-viewer__textarea {
       width: 100%;
       min-height: 320px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px;
+      font-family: var(--fp-font-mono);
+      font-size: var(--fp-text-sm);
       line-height: 1.5;
-      border-radius: 0;
     }
-    .files-viewer__path-input {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px;
-      border-radius: 0;
-    }
-    .files-viewer__rename-hint { font-size: 12px; }
-    .files-viewer__edit-row {
-      margin: 12px 0 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .files-viewer__edit-actions {
-      margin: 12px 0 0;
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .files-viewer__edit-hint { font-size: 12px; }
-    .files-viewer__binary {
-      margin: 0 0 12px;
-      font-size: 13px;
-    }
-    .files-viewer__binary-link { margin: 0; }
-    .files-viewer__download { height: 32px; padding: 0 16px; }
-    /* Inline media preview — the browser fetches via the raw URL, which
-       transparently redirects LFS pointer blobs to the object store. */
-    .files-viewer__media {
-      display: block;
-      max-width: 100%;
-      max-height: 70vh;
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: 0;
-      background: var(--blp-paper-blue-2);
-    }
+    .files-viewer__path-input { font-family: var(--fp-font-mono); font-size: var(--fp-text-sm); }
+    .files-viewer__media { max-height: 70vh; }
 
     /* Split layout: compact left column + large center viewer. The left
-       column renders the SAME files-table as the default tab; the rules
-       below only tighten the cell padding / font size so the Name and
-       Size columns fit in ~360-480 px without horizontal scroll. The
-       right sidebar (Downloads / Info / Owner) stays outside this grid.
-       When the page is in wide mode (`main.main--files-view`) the
-       container cap below expands, so the center viewer gets much more
-       horizontal room. */
+     * column renders the SAME files-table as the default tab; the rules
+     * below only tighten the cell padding / font size so the Name and
+     * Size columns fit in ~360-480 px without horizontal scroll. The
+     * right sidebar (Downloads / Info / Owner) stays outside this grid.
+     * When the page is in wide mode (`main.main--files-view`) the
+     * container cap below expands, so the center viewer gets much more
+     * horizontal room. */
     .files-split {
       display: grid;
       grid-template-columns: minmax(360px, 480px) minmax(0, 1fr);
-      gap: var(--gap-tile);
+      gap: var(--fp-space-4);
       align-items: start;
     }
-    @media (max-width: 900px) {
-      .files-split { grid-template-columns: minmax(0, 1fr); }
-    }
-    .files-tree-column { padding: 12px; min-width: 0; }
-    .files-tree-column .files-table th { padding: 6px 8px; font-size: 12px; }
-    .files-tree-column .files-table td { padding: 6px 8px; font-size: 12px; }
+    .files-tree-column { padding: 0; min-width: 0; }
+    .files-tree-column .files-table th,
+    .files-tree-column .files-table td { padding: var(--fp-space-2); font-size: var(--fp-text-xs); }
     .files-tree-column .files-table .files-name,
     .files-tree-column .files-table .files-link { word-break: break-all; }
-    /* Wide view mode — files tab with a viewer open lifts the global
-       1000 px `bg-tile__inner` cap to 1560 px (96 vw floor) so the
-       split layout has real room. The marker class is emitted only by
-       view.html when `tab_files_active and files_viewer_path`; every
-       other page inherits base.html's empty default. */
-    main.main--files-view .bg-tile__inner { max-width: min(1560px, 96vw); }
-    /* Active-file highlight: a 2 px main-color accent border on the
-       left of the row + paper-blue background (BLP tokens only — square
-       corners, no radius). Permanent-selection exception applies: the
-       accent is the marker, not a hover state. */
-    .files-row--active td {
-      border-left: 2px solid var(--color-main);
-      background: var(--blp-paper-blue);
-    }
-    .files-row--active .files-name,
-    .files-row--active .files-link { color: var(--color-main); font-weight: 700; }
+    /* Wide view mode — files tab with a viewer open lifts the container
+     * cap to 1560 px (96 vw floor) so the split layout has real room.
+     * The marker class is emitted only by view.html when
+     * `tab_files_active and files_viewer_path`; every other page
+     * inherits base.html's empty default. */
+    main.main--files-view .page-inner { max-width: min(1560px, 96vw); }
 
-    /* Upload reveal — owner-only capsule that opens ?upload=1 to
-       surface the actual upload form. */
-    .files-upload-toggle {
-      margin: 12px 0;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .files-upload__close {
-      margin-left: auto;
-      font-size: 12px;
-      color: var(--text-sub);
-      text-decoration: none;
-    }
-    .files-upload__close:hover { color: var(--color-main); text-decoration: underline; }
+    /* Active-file highlight: a state marker on the app hook. The row keeps
+     * the table surface (a tint made the accent link unreadable in the dark
+     * theme); the inset accent bar and the accent name are both tokens. */
+    .files-row--active td:first-child { box-shadow: inset var(--fp-border-width-sm) 0 0 var(--fp-accent); }
+    .files-row--active .files-name,
+    .files-row--active .files-link { color: var(--fp-text-accent); font-weight: 800; }
 
     /* Community tab. */
-    .comments-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
+    .comments-section { display: flex; flex-direction: column; gap: var(--fp-space-4); }
+    .comments-section__heading { margin-top: var(--fp-space-4); }
+    .likes-roster__list { margin: 0; padding: 0; }
+    .comment-thread { display: flex; flex-direction: column; gap: var(--fp-space-3); }
+    .comment { flex-direction: column; align-items: flex-start; }
+    .comment__body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .comment__meta { margin: 0; }
+    .comment-replies {
+      margin-left: var(--fp-space-8);
       display: flex;
       flex-direction: column;
-      gap: var(--gap-tile);
+      gap: var(--fp-space-3);
     }
-    .comment {
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 16px;
-      transition: border-color var(--t-tile);
-    }
-    .comment:hover { border-color: var(--color-main); }
-    .comment__author { text-decoration: none; }
-    .comment__body { margin: 8px 0; white-space: pre-wrap; word-wrap: break-word; }
-    .comment__meta { margin: 0; font-size: 12px; }
-    .comment-composer {
-      margin-top: 24px;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 20px;
-      transition: border-color var(--t-tile);
-    }
-    .comment-composer:hover { border-color: var(--color-main); }
-    .comment-composer__label {
-      display: block;
-      margin: 0 0 8px;
-      font-weight: 500;
-      font-size: 14px;
-    }
-    .comment-composer textarea {
-      width: 100%;
-      min-height: 96px;
-      border-radius: 0; /* square per 디자인.md §2.1 — textareas break capsule pattern */
-    }
-    .comment-login-hint { margin-top: 16px; }
-
-    /* Sidebar — square tiles, 0 radius. */
-    .repo-sidebar {
+    .comment-reply-form {
       display: flex;
       flex-direction: column;
-      gap: var(--gap-tile);
+      gap: var(--fp-space-2);
+      align-items: flex-start;
+      margin-left: var(--fp-space-8);
     }
-    .repo-sidebar__tile {
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 16px;
-      transition: border-color var(--t-tile);
-    }
-    .repo-sidebar__tile:hover { border-color: var(--color-main); }
-    .repo-sidebar__tile h3 {
-      margin: 0 0 8px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      color: var(--text-sub);
-    }
-    .repo-sidebar__metric {
-      margin: 4px 0;
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      color: var(--text);
-    }
-    .repo-sidebar__list {
-      margin: 0;
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      column-gap: 12px;
-      row-gap: 4px;
-    }
-    .repo-sidebar__list dt {
-      color: var(--text-sub);
-      font-size: 13px;
-      font-weight: 500;
-    }
-    .repo-sidebar__list dd {
-      margin: 0;
-      font-size: 13px;
-      word-wrap: break-word;
-    }
-    .repo-sidebar__owner-chip { margin: 8px 0; }
-    .repo-sidebar__owner-name { margin: 4px 0 0; font-size: 13px; }
-    .repo-sidebar__follow-form { margin-top: 12px; }
+    .comment-reply-form .fp-textarea { min-height: 64px; font-size: var(--fp-text-sm); }
+    .comment-composer .fp-textarea { min-height: 96px; }
 
-    /* Runtime tile — present only on Space pages. */
-    .repo-sidebar__tile--runtime { padding: 16px; }
-    .repo-sidebar__runtime-state {
-      margin: 4px 0 8px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .repo-sidebar__runtime-chip,
-    .space-runtime__chip {
-      display: inline-flex;
-      align-items: center;
-      height: 22px;
-      padding: 0 10px;
-      font: 600 12px/1 'Pretendard', system-ui, sans-serif;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      background: var(--blp-paper-blue);
-      border: var(--border-el) solid var(--blp-light-blue);
-      border-radius: 0;
-      color: var(--text);
-    }
-    .space-runtime__chip {
-      height: 28px;
-      padding: 0 12px;
-      font-size: 13px;
-      letter-spacing: 0.06em;
-    }
-    .repo-sidebar__runtime-chip--running,
-    .space-runtime__chip--running { background: var(--blp-paper-green); border-color: var(--blp-green); color: var(--blp-deep-dark); }
-    .repo-sidebar__runtime-chip--building,
-    .space-runtime__chip--building { background: var(--blp-paper-blue); border-color: var(--blp-sky); }
-    .repo-sidebar__runtime-chip--stopped,
-    .space-runtime__chip--stopped { background: var(--blp-paper-blue-2); border-color: var(--blp-light-dark); color: var(--text-sub); }
-    .repo-sidebar__runtime-chip--failed,
-    .space-runtime__chip--failed { background: var(--blp-paper-orange); border-color: var(--blp-soft-red); color: var(--blp-deep-red); }
-    .repo-sidebar__runtime-chip--disabled,
-    .space-runtime__chip--disabled { background: var(--blp-paper-blue-2); border-color: var(--color-inactive); color: var(--text-sub); }
-    .repo-sidebar__runtime-sdk {
-      font: 500 12px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text-sub);
-    }
-    .repo-sidebar__runtime-message { margin: 0 0 12px; font-size: 13px; }
-    .repo-sidebar__runtime-open { margin: 8px 0; }
-    .repo-sidebar__runtime-open-link { width: 100%; }
-    .repo-sidebar__runtime-actions {
-      margin: 12px 0 0;
-      display: flex;
-      gap: var(--gap-tile);
-      flex-wrap: wrap;
-    }
-    .repo-sidebar__runtime-hint {
-      margin: 12px 0 0;
-      font-size: 12px;
-      border: var(--border-el) dashed var(--color-inactive);
-      border-radius: 0;
-      padding: 10px 12px;
-      background: var(--blp-paper-blue-2);
-    }
-    .run-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 32px;
-      padding: 0 16px;
-      font: 600 13px/1 'Pretendard', system-ui, sans-serif;
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      transition: background var(--t-base), border-color var(--t-base);
-    }
-    .run-btn--start {
-      background: var(--color-main);
-      border: var(--border-el) solid var(--color-main);
-      color: var(--tile-bg);
-    }
-    .run-btn--start:hover { background: var(--el-hover); border-color: var(--el-hover); }
-    .run-btn--start:active,
-    .run-btn--start:focus-visible {
-      background: var(--el-active);
-      border-color: var(--el-active);
-      outline: none;
-    }
-    .run-btn--stop {
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--blp-red);
-      color: var(--blp-red);
-    }
-    .run-btn--stop:hover {
-      background: var(--blp-paper-orange);
-      border-color: var(--blp-deep-red);
-      color: var(--blp-deep-red);
-    }
-    .run-btn--stop:active,
-    .run-btn--stop:focus-visible {
-      background: var(--blp-paper-orange);
-      border-color: var(--blp-deep-red);
-      color: var(--blp-deep-red);
-      outline: none;
-    }
+    /* Sidebar. */
+    .repo-sidebar__list { margin: 0; }
+    .repo-sidebar__list dd { overflow-wrap: anywhere; }
 
     /* ============================================================
      * Runtime tab — the Space landing view (HF Spaces parity).
-     * Full-bleed: the 1000px content cap is lifted and the metadata
+     * Full-bleed: the container cap is lifted and the metadata
      * sidebar steps aside, so the app area (or its state panel) owns
      * the viewport width. `main--space-runtime` is emitted by the
      * `main_class` block UNCONDITIONALLY on this tab, so the cap is
      * lifted even for a space whose files-viewer state is empty.
      * ============================================================ */
-    main.main--space-runtime .bg-tile__inner { max-width: none; padding: 0; }
+    main.main--space-runtime .page-inner { max-width: none; padding: 0; }
     main.main--space-runtime .repo-header,
-    main.main--space-runtime .repo-tabs { padding-left: 16px; padding-right: 16px; }
-    .repo-layout--runtime { grid-template-columns: minmax(0, 1fr); margin-top: var(--gap-tile); }
+    main.main--space-runtime .repo-tabs { padding-left: var(--fp-space-6); padding-right: var(--fp-space-6); }
+    .repo-layout--runtime { grid-template-columns: minmax(0, 1fr); }
     .repo-layout--runtime .repo-sidebar { display: none; }
 
-    .space-runtime { display: flex; flex-direction: column; }
+    .space-runtime { display: flex; flex-direction: column; gap: var(--fp-space-4); }
 
     /* Slim status/action strip — deliberately light: status on the
      * left, the primary control on the right (HF Spaces header). */
-    .space-runtime__bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 12px 16px;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      transition: border-color var(--t-tile);
-    }
-    .space-runtime__bar:hover { border-color: var(--color-main); }
-    .space-runtime__state {
-      margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      min-width: 0;
-    }
-    .space-runtime__sdk {
-      font: 500 13px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text-sub);
-    }
-    .space-runtime__actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .space-runtime__external {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 44px;
-      padding: 0 18px;
-      font: 600 15px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      text-decoration: none;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .space-runtime__external:hover {
-      border-color: var(--color-main);
-      color: var(--color-main);
-      text-decoration: none;
-    }
-    .space-runtime__external:active,
-    .space-runtime__external:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
+    .space-runtime__state { margin: 0; min-width: 0; }
 
-    /* Primary CTA — the `run-btn` capsule scaled to a real button
-     * (44px control row), and `--lg` for the panel-level action. */
-    .space-runtime__btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 132px;
-      height: 44px;
-      padding: 0 26px;
-      font: 700 15px/1 'Pretendard', system-ui, sans-serif;
-      letter-spacing: 0.01em;
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .space-runtime__btn--lg {
-      min-width: 200px;
-      height: 64px;
-      padding: 0 44px;
-      font-size: 22px;
-    }
-    .space-runtime__btn--start {
-      background: var(--color-main);
-      border: var(--border-el) solid var(--color-main);
-      color: var(--tile-bg);
-    }
-    .space-runtime__btn--start:hover { background: var(--el-hover); border-color: var(--el-hover); }
-    .space-runtime__btn--start:active,
-    .space-runtime__btn--start:focus-visible {
-      background: var(--el-active);
-      border-color: var(--el-active);
-      outline: none;
-    }
-    .space-runtime__btn--stop {
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--blp-red);
-      color: var(--blp-red);
-    }
-    .space-runtime__btn--stop:hover,
-    .space-runtime__btn--stop:active,
-    .space-runtime__btn--stop:focus-visible {
-      background: var(--blp-paper-orange);
-      border-color: var(--blp-deep-red);
-      color: var(--blp-deep-red);
-      outline: none;
-    }
-
-    .space-runtime__flash {
-      margin: 0;
-      padding: 12px 16px;
-      font-size: 14px;
-      color: var(--blp-deep-green);
-      background: var(--blp-paper-lime);
-      border: var(--border-tile) solid var(--blp-paper-green);
-    }
-
-    /* One full-area panel per state. The error panel is the loud one:
-     * a 2px error border, an error surface, and a monospace code line
-     * so the operator can match it against the server log. */
+    /* One full-area panel per state: it fills the tab and centres its
+     * content. The error panel is the loud one — a danger alert with a
+     * monospace code line so the operator can match it against the
+     * server log. */
     .space-runtime__panel {
       flex: 1;
       min-height: 70vh;
+      justify-content: center;
+    }
+    .space-runtime__panel--error .fp-alert__content {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 16px;
-      margin-top: var(--gap-tile);
-      padding: 48px 24px;
-      text-align: center;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      transition: border-color var(--t-tile);
-    }
-    .space-runtime__panel:hover { border-color: var(--color-main); }
-    .space-runtime__panel--error {
-      border-color: var(--blp-deep-red);
-      background: var(--blp-paper-orange);
-    }
-    .space-runtime__panel--error:hover { border-color: var(--blp-deep-red); }
-    .space-runtime__panel--building { min-height: 40vh; }
-    .space-runtime__panel-title {
-      margin: 0;
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      color: var(--text);
-    }
-    .space-runtime__panel--error .space-runtime__panel-title { color: var(--blp-deep-red); }
-    .space-runtime__panel-message {
-      margin: 0;
+      gap: var(--fp-space-4);
       max-width: 60ch;
-      font-size: 16px;
-      line-height: 1.6;
-      color: var(--text-sub);
+      text-align: center;
     }
-    .space-runtime__panel-message code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 14px;
-      color: var(--text);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--blp-light-dark);
-      padding: 2px 6px;
-    }
-    .space-runtime__panel-code {
-      margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px;
-      color: var(--blp-deep-red);
-    }
-    .space-runtime__panel .inline { display: inline-flex; margin-top: 4px; }
+    .space-runtime__panel--building { min-height: 40vh; }
+    .space-runtime__panel-title,
+    .space-runtime__panel-message,
+    .space-runtime__panel-code { margin: 0; }
+    .space-runtime__panel-message { max-width: 60ch; }
+    .space-runtime__panel .inline { display: inline-flex; margin-top: var(--fp-space-1); }
 
     /* The embedded app — the whole content area, never a sidebar-sized
      * thumbnail. `loading="eager"`: the app IS the page here. */
@@ -1602,216 +934,21 @@
       width: 100%;
       height: 72vh;
       min-height: 520px;
-      margin-top: var(--gap-tile);
-      border: var(--border-tile) solid var(--color-inactive);
-      background: var(--tile-bg);
+      border: 0;
+      border-radius: var(--fp-radius);
+      background: var(--fp-surface);
+      box-shadow: 6px 6px 0 var(--fp-shadow-color-sub);
       display: block;
     }
 
     @media (max-width: 900px) {
-      .space-runtime__panel { min-height: 60vh; padding: 32px 16px; }
-      .space-runtime__panel-title { font-size: 22px; }
-      .space-runtime__panel-message { font-size: 15px; }
+      .repo-layout { grid-template-columns: minmax(0, 1fr); }
+      .files-split { grid-template-columns: minmax(0, 1fr); }
+      .space-runtime__panel { min-height: 60vh; }
       .space-runtime__frame { height: 64vh; min-height: 420px; }
-      .space-runtime__bar { align-items: flex-start; flex-direction: column; }
       .space-runtime__actions { width: 100%; }
-      .space-runtime__actions form.inline { flex: 1 1 auto; }
+      .space-runtime__actions .inline { flex: 1 1 auto; }
       .space-runtime__actions .space-runtime__btn { width: 100%; }
     }
-
-    /* Relative-positioning helper for the hidden clone-url source. */
-    .repo-header { position: relative; }
-
-    /* Owner-only color picker — a small element tile below the header
-     * so the tint can be changed without a dedicated page. BLP: square
-     * tile chrome, capsule inputs/buttons. */
-    .repo-color-picker {
-      margin-top: 16px;
-      padding: 16px;
-    }
-    .repo-color-picker h3 {
-      margin: 0 0 8px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      color: var(--text-sub);
-    }
-    .repo-color-picker__form {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .repo-color-picker__form select { min-width: 220px; }
-    .repo-color-picker .help { margin-top: 8px; }
-
-    /* ============================================================
-     * Likes roster — small element tile at the top of the community
-     * tab. Chips wrap on narrow viewports. BLP: square tile chrome,
-     * capsule chips (filled paper-blue per 디자인.md §7.4), hover
-     * darker tone. The avatar inside the chip is the small-element
-     * circular exception (§2.1) — the tile and chip themselves stay
-     * square.
-     * ============================================================ */
-    .likes-roster {
-      padding: 16px;
-    }
-    .likes-roster__title {
-      margin: 0 0 12px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      color: var(--text-sub);
-    }
-    .likes-roster__list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .likes-roster__chip {
-      display: inline-flex;
-      align-items: center;
-    }
-    .likes-roster__link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      height: 28px;
-      padding: 0 12px 0 4px;
-      background: var(--blp-paper-blue);
-      border: var(--border-el) solid var(--blp-light-blue);
-      border-radius: var(--radius-pill);
-      color: var(--text-sub);
-      font: 500 12px/1 'Pretendard', system-ui, sans-serif;
-      text-decoration: none;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .likes-roster__link:hover {
-      border-color: var(--color-main);
-      color: var(--el-active);
-      text-decoration: none;
-    }
-    .likes-roster__avatar { width: 20px; height: 20px; font-size: 10px; }
-    .likes-roster__chip--more {
-      height: 28px;
-      padding: 0 12px;
-      display: inline-flex;
-      align-items: center;
-      background: var(--blp-paper-blue-2);
-      border: var(--border-el) solid var(--blp-light-dark);
-      border-radius: var(--radius-pill);
-    }
-    .likes-roster__empty { margin: 0; font-size: 13px; }
-
-    /* ============================================================
-     * Threaded comments — one level of nesting. The top-level
-     * `.comment` keeps the existing chrome; replies sit in a
-     * `.comment-replies` list indented by a left margin. The reply
-     * form is a compact version of the composer (smaller textarea,
-     * smaller button) and lives under each top-level comment for
-     * logged-in viewers. Replies to replies (depth > 2) are flattened
-     * by the route handler into the same `.comment-replies` chain.
-     * ============================================================ */
-    .comments-section__heading {
-      margin: 24px 0 8px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      color: var(--text-sub);
-    }
-    .comments-section__heading:first-of-type { margin-top: 16px; }
-    .comment-thread {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: var(--gap-tile);
-    }
-    .comment-replies {
-      list-style: none;
-      margin: 0 0 0 32px;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: var(--gap-tile);
-    }
-    .comment--reply { padding: 12px 16px; }
-    .comment-reply-form {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin: 0 0 0 32px;
-      padding: 12px 16px;
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: 0;
-      transition: border-color var(--t-tile);
-    }
-    .comment-reply-form:hover { border-color: var(--color-main); }
-    .comment-reply-form textarea {
-      min-height: 64px;
-      border-radius: 0; /* textarea square override (디자인.md §2.1) */
-      font-size: 13px;
-    }
-    .comment-reply-form__btn {
-      height: 32px;
-      padding: 0 16px;
-      font-size: 13px;
-      align-self: flex-start;
-    }
-    /* Hide reply labels visually but keep them for screen readers. */
-    .visually-hidden {
-      position: absolute;
-      width: 1px; height: 1px;
-      padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0,0,0,0);
-      white-space: nowrap; border: 0;
-    }
-
-    /* ============================================================
-     * Settings tab — owner/admin only. Renders an extra-tile form
-     * below the tabs nav. Same square element-tile chrome as the
-     * other panels; the form fields reuse the global input/select/
-     * textarea styles so no override is needed.
-     * ============================================================ */
-    .settings-form {
-      max-width: 640px;
-      padding: 24px;
-    }
-    .settings-form h2 { margin: 0 0 8px; }
-    .settings-form .help { margin-top: 4px; }
-    .settings-form__read-only {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-    .settings-form__read-only-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 14px;
-      background: var(--blp-paper-blue);
-      border: var(--border-el) solid var(--blp-light-blue);
-      padding: 6px 10px;
-      border-radius: 0;
-      color: var(--text);
-    }
-    .settings-form textarea {
-      width: 100%;
-      min-height: 96px;
-    }
-    .settings-form__color-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .settings-form__color-row select { min-width: 240px; }
-    .settings-form .form-actions { margin-top: 24px; }
   </style>
 {% endblock %}

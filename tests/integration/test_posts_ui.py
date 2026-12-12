@@ -406,7 +406,7 @@ class TestPostsFeed:
         self,
         app: tuple[TestClient, FastAPI, object],
     ) -> None:
-        """The feed's content column is capped at 900px (디자인.md cap)."""
+        """The feed's content column is capped at 900px."""
         client, _, _ = app
         response = client.get("/posts")
         assert response.status_code == 200
@@ -553,7 +553,7 @@ class TestPostsNew:
             follow_redirects=False,
         )
         assert response.status_code == 200
-        assert "errors" in response.text
+        assert 'class="fp-alert fp-alert--danger" role="alert"' in response.text
         # The typed values are preserved on re-render.
         assert 'value=""' in response.text  # the empty title
 
@@ -587,7 +587,7 @@ class TestPostsNew:
         assert "post_modal=new" in response.headers["location"]
         followed = client.get(response.headers["location"])
         assert followed.status_code == 200
-        assert "errors" in followed.text
+        assert 'class="fp-alert fp-alert--danger" role="alert"' in followed.text
         assert "2000" in followed.text
         # The new-post <details> carries `open` so the modal stays
         # visible after the redirect lands.
@@ -623,7 +623,7 @@ class TestPostsNew:
         assert "post_modal=new" in response.headers["location"]
         followed = client.get(response.headers["location"])
         assert followed.status_code == 200
-        assert "errors" in followed.text
+        assert 'class="fp-alert fp-alert--danger" role="alert"' in followed.text
         assert "owner/name" in followed.text
 
     async def test_post_with_repo_link_persists_repo_id(
@@ -691,7 +691,7 @@ class TestPostsNew:
         assert response.status_code == 303
         followed = client.get(response.headers["location"])
         assert followed.status_code == 200
-        assert "errors" in followed.text
+        assert 'class="fp-alert fp-alert--danger" role="alert"' in followed.text
         assert "not found" in followed.text.lower()
 
 
@@ -1240,7 +1240,7 @@ class TestNavAndProfile:
         body = response.text
         assert 'href="/posts"' in body
         # Nav ordering: Spaces < Posts (Posts comes after Spaces).
-        nav = body.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = body.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         spaces = nav.find('href="/spaces"')
         posts = nav.find('href="/posts"')
         assert spaces != -1 and posts != -1
@@ -1250,12 +1250,12 @@ class TestNavAndProfile:
         client, _, _ = app
         response = client.get("/posts")
         body = response.text
-        nav = body.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
-        assert 'href="/posts" class="nav-link active"' in nav
+        nav = body.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
+        assert 'href="/posts" class="fp-navbar__link is-active"' in nav
         # The other kind links stay inactive.
-        assert 'href="/models" class="nav-link active"' not in nav
-        assert 'href="/datasets" class="nav-link active"' not in nav
-        assert 'href="/spaces" class="nav-link active"' not in nav
+        assert 'href="/models" class="fp-navbar__link is-active"' not in nav
+        assert 'href="/datasets" class="fp-navbar__link is-active"' not in nav
+        assert 'href="/spaces" class="fp-navbar__link is-active"' not in nav
 
     async def test_profile_lists_user_posts(
         self,
@@ -1378,7 +1378,7 @@ class TestPostsPreview:
         # formaction is pure HTML, no JS needed to switch targets.
         assert '<form method="post" action="/posts/preview"' in body
         assert 'formaction="/posts/new"' in body
-        assert 'class="post-editor__preview"' not in body
+        assert 'class="post-editor__preview fp-card"' not in body
 
     async def test_post_renders_sanitized_preview(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -1403,14 +1403,16 @@ class TestPostsPreview:
         assert "<script>" not in body
         assert "My Title" in body
         assert "Heading" in body
-        assert 'class="post-editor__preview"' in body
+        assert 'class="post-editor__preview fp-card"' in body
         # Draft preservation — Publish reads the same inputs without JS.
         assert 'value="My Title"' in body
         assert "Body text." in body
         # The preview pane (not the textarea draft) is sanitized —
         # the sanitizer strips <script> + `alert` from the rendered
         # markdown only; the textarea keeps the raw draft for editing.
-        preview_section = body.split('class="post-editor__preview"', 1)[1].split("</section>", 1)[0]
+        preview_section = body.split('class="post-editor__preview fp-card"', 1)[1].split(
+            "</section>", 1
+        )[0]
         assert "<script>" not in preview_section
         assert "alert" not in preview_section
 

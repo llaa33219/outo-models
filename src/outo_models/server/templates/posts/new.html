@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{% if preview_html is not none %}Preview{% else %}New post{% endif %} &mdash; outo-models{% endblock %}
 {% block content %}
-  <p class="breadcrumbs">
-    <a href="/posts">Posts</a> &rarr;
-    {% if preview_html is not none %}Preview{% else %}New long-form post{% endif %}
+  <p class="fp-breadcrumb">
+    <a class="fp-breadcrumb__item" href="/posts">Posts</a>
+    <span class="fp-breadcrumb__sep" aria-hidden="true">&rarr;</span>
+    <span class="fp-breadcrumb__item">{% if preview_html is not none %}Preview{% else %}New long-form post{% endif %}</span>
   </p>
-  <h1>{% if preview_html is not none %}Preview{% else %}New post{% endif %}</h1>
-  <p class="muted">
+  <h1 class="fp-text-2xl">{% if preview_html is not none %}Preview{% else %}New post{% endif %}</h1>
+  <p class="fp-text-muted">
     Long posts render as sanitized markdown through the same
     pipeline the model card uses. Click <strong>Preview</strong> to
     render the body server-side; click <strong>Publish</strong> when
@@ -14,16 +15,18 @@
     <strong>New post</strong> modal on the feed instead.
   </p>
 
-  {% if error %}<div class="errors">{{ error }}</div>{% endif %}
+  {% if error %}<div class="fp-alert fp-alert--danger" role="alert"><div class="fp-alert__content">{{ error }}</div></div>{% endif %}
 
   {% if preview_html is not none %}
-    <section class="post-editor__preview" aria-label="Preview">
-      <h2>Preview</h2>
-      {% if preview_html %}
+    <section class="post-editor__preview fp-card" aria-label="Preview">
+      <div class="fp-card__body fp-article">
+        <h2 class="fp-text-xl">Preview</h2>
+        {% if preview_html %}
         <div class="post-editor__preview-body">{{ preview_html | safe }}</div>
-      {% else %}
-        <p class="muted">No body to preview yet.</p>
-      {% endif %}
+        {% else %}
+        <p class="fp-text-muted">No body to preview yet.</p>
+        {% endif %}
+      </div>
     </section>
   {% endif %}
 
@@ -34,69 +37,51 @@
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <input type="hidden" name="kind" value="long">
 
-    <label for="post-title">Title</label>
-    <input id="post-title" type="text" name="title" maxlength="200"
-           value="{{ form_title or '' }}" required>
-    <p class="help">
-      Long posts require a non-empty title (up to 200 characters).
-    </p>
+    <div class="fp-field">
+      <label class="fp-field__label" for="post-title">Title</label>
+      <input class="fp-input" id="post-title" type="text" name="title" maxlength="200"
+             value="{{ form_title or '' }}" required>
+      <p class="fp-field__hint">
+        Long posts require a non-empty title (up to 200 characters).
+      </p>
+    </div>
 
-    <label for="post-body">Body (markdown)</label>
-    <textarea id="post-body" name="body" rows="14" required maxlength="50000">{{ form_body or '' }}</textarea>
-    <p class="help">
-      Long posts cap at 50000 characters. The same sanitizer used for
-      model cards scrubs <code>&lt;script&gt;</code>, <code>on*</code>
-      handlers, and <code>javascript:</code> URLs.
-    </p>
+    <div class="fp-field">
+      <label class="fp-field__label" for="post-body">Body (markdown)</label>
+      <textarea class="fp-textarea" id="post-body" name="body" rows="14" required maxlength="50000">{{ form_body or '' }}</textarea>
+      <p class="fp-field__hint">
+        Long posts cap at 50000 characters. The same sanitizer used for
+        model cards scrubs <code class="fp-code">&lt;script&gt;</code>, <code class="fp-code">on*</code>
+        handlers, and <code class="fp-code">javascript:</code> URLs.
+      </p>
+    </div>
 
-    <p class="form-actions">
-      <button type="submit" class="primary">Preview</button>
-      <button type="submit" formaction="/posts/new" class="primary">Publish</button>
-      <a class="post-editor__cancel" href="/posts">Cancel</a>
-    </p>
+    <div class="fp-btn-group">
+      <button type="submit" class="fp-btn fp-btn--sub">Preview</button>
+      <button type="submit" formaction="/posts/new" class="fp-btn fp-btn--primary">Publish</button>
+      <a class="post-editor__cancel fp-btn fp-btn--ghost" href="/posts">Cancel</a>
+    </div>
   </form>
 
   <style>
-    /* Long-form editor — 900px cap, square tile, BLP design tokens.
-     * No inline JS: preview is server-rendered; Publish uses HTML5
-     * `formaction` to switch the submit target without duplicating
-     * the form fields. */
+    /* Long-form editor — a 900px reading column. No inline JS: the
+     * preview is server-rendered and Publish uses HTML5 `formaction`.
+     * Layout glue only; the card, fields and buttons are FlatPlanet. */
     .post-editor__preview,
     .post-editor__form {
       max-width: 900px;
       margin-inline: auto;
+      margin-top: var(--fp-space-6);
     }
-    .post-editor__preview {
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 20px 24px;
-      margin-top: 16px;
-    }
-    .post-editor__preview h2 { margin: 0 0 12px; }
-    .post-editor__preview-body p { margin: 8px 0; }
+    /* The preview card spans the column; the article primitive would
+     * otherwise centre a 760px column inside it. */
+    .post-editor__preview .fp-article { max-width: none; margin-inline: 0; }
     .post-editor__preview-body pre { overflow-x: auto; }
 
     .post-editor__form {
-      margin-top: 16px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-    }
-    .post-editor__cancel {
-      display: inline-flex;
-      align-items: center;
-      height: 40px;
-      padding: 0 14px;
-      color: var(--text-sub);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      text-decoration: none;
-    }
-    .post-editor__cancel:hover {
-      color: var(--color-main);
-      border-color: var(--color-main);
-      text-decoration: none;
+      gap: var(--fp-space-4);
     }
   </style>
 {% endblock %}

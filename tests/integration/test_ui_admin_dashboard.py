@@ -524,7 +524,7 @@ class TestNavAndMarkup:
         await seed_approved_user(username="root", role="admin")
         _login(client, "root")
         response = client.get("/")
-        nav = response.text.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = response.text.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         assert 'href="/admin"' in nav
 
     async def test_nav_hides_admin_entry_for_normal_user(
@@ -534,7 +534,7 @@ class TestNavAndMarkup:
         await seed_approved_user(username="alice")
         _login(client, "alice")
         response = client.get("/")
-        nav = response.text.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = response.text.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         assert 'href="/admin"' not in nav
 
     async def test_nav_hides_admin_entry_for_anonymous(
@@ -542,7 +542,7 @@ class TestNavAndMarkup:
     ) -> None:
         client, _, _ = app
         response = client.get("/")
-        nav = response.text.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = response.text.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         assert 'href="/admin"' not in nav
 
     async def test_admin_page_has_no_inline_script_or_onclick(

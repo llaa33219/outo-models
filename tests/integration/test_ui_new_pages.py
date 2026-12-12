@@ -53,7 +53,7 @@ class TestProfileDropdown:
     with NO inline JS — CSP is `script-src 'self'` so we cannot ship
     any inline event handlers. Each menu item renders as a regular
     `<a>` so it navigates on click; the dropdown panel sits under the
-    chip and uses a BLP element tile (2px border, 0 radius).
+    chip as the FlatPlanet `fp-dropdown__menu`.
     """
 
     async def test_dropdown_present_for_authed_viewer(
@@ -66,8 +66,8 @@ class TestProfileDropdown:
         response = client.get("/")
         assert response.status_code == 200
         body = response.text
-        assert '<details class="nav-dropdown"' in body
-        assert 'class="profile-chip"' in body
+        assert '<details class="fp-dropdown nav-dropdown"' in body
+        assert "fp-btn fp-btn--sub fp-btn--sm profile-chip" in body
         # All menu items are linked.
         assert 'href="/alice"' in body  # Profile
         assert 'href="/alice/usage"' in body
@@ -81,7 +81,7 @@ class TestProfileDropdown:
         response = client.get("/")
         assert response.status_code == 200
         body = response.text
-        assert '<details class="nav-dropdown"' not in body
+        assert '<details class="fp-dropdown nav-dropdown"' not in body
         assert 'href="/login"' in body
         assert 'href="/signup"' in body
 
@@ -102,7 +102,7 @@ class TestProfileDropdown:
         # The `script-src 'self'` baseline still allows the bundled
         # clipboard script, but no dropdown-specific script was added.
         assert "nav-dropdown" in body
-        assert "nav-dropdown__panel" in body
+        assert "fp-dropdown__menu" in body
 
 
 # ---------------------------------------------------------------------------

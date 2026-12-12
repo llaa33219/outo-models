@@ -1,27 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Sign up — outo-models{% endblock %}
 {% block content %}
-<h1>Create an account</h1>
-<p class="muted">Enter your username, email, and password.</p>
-{% if error %}<div class="errors">{{ error }}</div>{% endif %}
-<form method="post" action="/signup">
-  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-  <p>
-    <label>Username<br>
-      <input type="text" name="username" required minlength="1" maxlength="63">
-    </label>
-  </p>
-  <p>
-    <label>Email<br>
-      <input type="email" name="email" required>
-    </label>
-  </p>
-  <p>
-    <label>Password (minimum 8 characters)<br>
-      <input type="password" name="password" required minlength="8">
-    </label>
-  </p>
-  <p><button type="submit" class="primary">Sign up</button></p>
+<form method="post" action="/signup" class="auth-card fp-card">
+  <div class="fp-card__body fp-stack">
+    <h1 class="fp-text-2xl">Create an account</h1>
+    <p class="fp-text-muted">Enter your username, email, and password.</p>
+    {% if error %}<div class="fp-alert fp-alert--danger" role="alert"><div class="fp-alert__content">{{ error }}</div></div>{% endif %}
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="fp-field">
+      <label class="fp-field__label" for="signup-username">Username</label>
+      <input class="fp-input" id="signup-username" type="text" name="username" required minlength="1" maxlength="63">
+    </div>
+    <div class="fp-field">
+      <label class="fp-field__label" for="signup-email">Email</label>
+      <input class="fp-input" id="signup-email" type="email" name="email" required>
+    </div>
+    <div class="fp-field">
+      <label class="fp-field__label" for="signup-password">Password (minimum 8 characters)</label>
+      <input class="fp-input" id="signup-password" type="password" name="password" required minlength="8">
+    </div>
+    <div><button type="submit" class="fp-btn fp-btn--primary">Sign up</button></div>
+  </div>
 </form>
-<p class="muted">Already have an account? <a href="/login">Log in</a></p>
+<p class="auth-switch fp-text-sm fp-text-muted">Already have an account? <a href="/login">Log in</a></p>
+
+<style>
+  /* Auth form — a single narrow card. */
+  .auth-card { max-width: 480px; }
+  .auth-switch { margin-top: var(--fp-space-4); }
+</style>
 {% endblock %}

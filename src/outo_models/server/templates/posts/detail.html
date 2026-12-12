@@ -1,137 +1,147 @@
 {% extends "base.html" %}
 {% block title %}{{ post.title if post.title else ('@' + post.author.username) }} &mdash; outo-models{% endblock %}
 {% block content %}
-  <p class="breadcrumbs"><a href="/posts">Posts</a> &rarr;</p>
+  <p class="fp-breadcrumb">
+    <a class="fp-breadcrumb__item" href="/posts">Posts</a>
+  </p>
 
-  <article class="post-detail"
-           {% if post.repo and post.repo.color %}style="background-color: color-mix(in srgb, {{ post.repo.color }} 14%, var(--tile-bg))"{% endif %}>
-    <div class="post-detail__header">
-      <span class="pill post-detail__kind">
-        {% if post.kind == "long" %}Long{% else %}Short{% endif %}
-      </span>
-      {% if post.title %}
-        <h1 class="post-detail__title">{{ post.title }}</h1>
-      {% endif %}
-    </div>
-
-    <p class="post-detail__author">
-      <a href="/{{ post.author.username }}" class="post-detail__author-link">
-        <span class="avatar" aria-hidden="true">{{ post.author.username[0]|upper }}</span>
-        <span>{{ post.author.username }}</span>
-      </a>
-      <time class="muted post-detail__time" datetime="{{ post.created_at.isoformat() if post.created_at else '' }}">
-        {{ post.created_at.strftime("%Y-%m-%d %H:%M") if post.created_at else "" }}
-      </time>
-    </p>
-
-    <div class="post-detail__body">
-      {% if post.kind == "long" %}
-        {% if body_html %}
-          {{ body_html | safe }}
-        {% else %}
-          <p class="muted">Empty post body.</p>
+  <article class="post-detail fp-card"
+           {% if post.repo and post.repo.color %}style="background-color: color-mix(in srgb, {{ post.repo.color }} 14%, var(--fp-surface))"{% endif %}>
+    <div class="fp-card__body fp-stack">
+      <div class="post-detail__header fp-row fp-row--tight">
+        <span class="post-detail__kind fp-badge fp-badge--neutral">
+          {% if post.kind == "long" %}Long{% else %}Short{% endif %}
+        </span>
+        {% if post.title %}
+          <h1 class="post-detail__title fp-text-2xl">{{ post.title }}</h1>
         {% endif %}
-      {% else %}
-        <p>{{ body_html | safe }}</p>
-      {% endif %}
-    </div>
+      </div>
 
-    {% if post.repo and viewer_can_see_repo %}
-      <p class="post-detail__repo">
-        <span class="muted">About:</span>
-        <a href="/{{ post.repo.owner.username }}/{{ post.repo.name }}" class="post-detail__repo-link">
-          {{ post.repo.owner.username }}/{{ post.repo.name }}
+      <div class="post-detail__author fp-row fp-row--tight">
+        <a href="/{{ post.author.username }}" class="post-detail__author-link fp-row fp-row--tight">
+          <span class="fp-avatar fp-avatar--sm" aria-hidden="true">{{ post.author.username[0]|upper }}</span>
+          <span class="fp-text-sm">{{ post.author.username }}</span>
         </a>
-        <span class="pill {{ post.repo.kind }}">{{ post.repo.kind }}</span>
-        <span class="pill {{ post.repo.visibility }}">{{ post.repo.visibility }}</span>
-      </p>
-    {% endif %}
+        <time class="post-detail__time fp-text-xs fp-text-muted" datetime="{{ post.created_at.isoformat() if post.created_at else '' }}">
+          {{ post.created_at.strftime("%Y-%m-%d %H:%M") if post.created_at else "" }}
+        </time>
+      </div>
 
-    <div class="post-detail__reactions">
-      {% if reaction_totals %}
-        {% if current_user %}
-          {# Each applied emoji is a toggle chip (clicking again
-             removes the viewer's reaction). #}
-          {% for emoji, count in reaction_totals.items() %}
-            <form method="post" action="/posts/{{ post.id }}/react" class="form-inline">
-              <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
-              <input type="hidden" name="emoji" value="{{ emoji }}">
-              <button type="submit"
-                      class="post-detail__chip {% if emoji in viewer_reacted %}post-detail__chip--active{% endif %}"
-                      aria-label="Toggle reaction {{ emoji }}">
-                <span class="post-detail__chip-glyph">{{ emoji }}</span>
-                <span class="post-detail__chip-count">{{ count }}</span>
-              </button>
-            </form>
-          {% endfor %}
+      <div class="post-detail__body{% if post.kind == 'long' %} fp-article{% else %} fp-text-md{% endif %}">
+        {% if post.kind == "long" %}
+          {% if body_html %}
+            {{ body_html | safe }}
+          {% else %}
+            <p class="fp-text-sm fp-text-muted">Empty post body.</p>
+          {% endif %}
         {% else %}
-          {# Anonymous: chips are static, no toggle. #}
-          {% for emoji, count in reaction_totals.items() %}
-            <span class="pill post-detail__chip post-detail__chip--readonly">{{ emoji }} {{ count }}</span>
-          {% endfor %}
+          <p>{{ body_html | safe }}</p>
         {% endif %}
+      </div>
+
+      {% if post.repo and viewer_can_see_repo %}
+        <div class="post-detail__repo fp-row fp-row--tight fp-text-sm">
+          <span class="fp-text-muted">About:</span>
+          <a href="/{{ post.repo.owner.username }}/{{ post.repo.name }}" class="post-detail__repo-link">
+            {{ post.repo.owner.username }}/{{ post.repo.name }}
+          </a>
+          <span class="fp-badge fp-badge--neutral">{{ post.repo.kind }}</span>
+          <span class="fp-badge fp-badge--neutral">{{ post.repo.visibility }}</span>
+        </div>
       {% endif %}
 
-      {# Reaction picker: 26 toggle forms in a 8-column grid. #}
-      {% if current_user %}
-        <details class="post-picker" data-modal>
-          <summary class="post-detail__chip post-detail__chip--picker" aria-label="Add reaction">+</summary>
-          <div class="post-picker__overlay" role="dialog" aria-modal="true" aria-label="Pick a reaction">
-            <div class="post-picker__card el-tile">
-              <div class="post-picker__header">
-                <h3>React</h3>
-                <button type="button" class="post-modal__close" data-modal-close aria-label="Close">&#x2715;</button>
-              </div>
-              <div class="post-picker__grid">
-                {% for emoji in reaction_palette %}
-                  <form method="post" action="/posts/{{ post.id }}/react" class="form-inline">
-                    <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
-                    <input type="hidden" name="emoji" value="{{ emoji }}">
-                    <button type="submit"
-                            class="post-picker__btn {% if emoji in viewer_reacted %}post-picker__btn--active{% endif %}"
-                            aria-label="Toggle reaction {{ emoji }}">{{ emoji }}</button>
-                  </form>
-                {% endfor %}
+      <div class="post-detail__reactions fp-row fp-row--tight">
+        {% if reaction_totals %}
+          {% if current_user %}
+            {# Each applied emoji is a toggle chip (clicking again
+               removes the viewer's reaction). #}
+            {% for emoji, count in reaction_totals.items() %}
+              <form method="post" action="/posts/{{ post.id }}/react" class="form-inline">
+                <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
+                <input type="hidden" name="emoji" value="{{ emoji }}">
+                <button type="submit"
+                        class="post-detail__chip fp-chip{% if emoji in viewer_reacted %} post-detail__chip--active fp-sub--accent{% endif %}"
+                        aria-label="Toggle reaction {{ emoji }}"
+                        aria-pressed="{{ 'true' if emoji in viewer_reacted else 'false' }}">
+                  <span class="post-detail__chip-glyph">{{ emoji }}</span>
+                  <span class="post-detail__chip-count">{{ count }}</span>
+                </button>
+              </form>
+            {% endfor %}
+          {% else %}
+            {# Anonymous: chips are static, no toggle. #}
+            {% for emoji, count in reaction_totals.items() %}
+              <span class="post-detail__chip post-detail__chip--readonly fp-badge fp-badge--neutral">{{ emoji }} {{ count }}</span>
+            {% endfor %}
+          {% endif %}
+        {% endif %}
+
+        {# Reaction picker: 26 toggle forms in a 8-column grid. #}
+        {% if current_user %}
+          <details class="post-picker" data-modal>
+            <summary class="post-detail__chip post-detail__chip--picker fp-chip" aria-label="Add reaction">+</summary>
+            <div class="post-picker__overlay fp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Pick a reaction">
+              <div class="post-picker__card fp-modal fp-modal--sm" role="document">
+                <div class="post-picker__header fp-modal__header">
+                  <h3 class="fp-modal__title">React</h3>
+                  <button type="button" class="post-modal__close fp-btn fp-btn--ghost fp-btn--icon fp-btn--sm" data-modal-close aria-label="Close">&#x2715;</button>
+                </div>
+                <div class="fp-modal__body">
+                  <div class="post-picker__grid">
+                    {% for emoji in reaction_palette %}
+                      <form method="post" action="/posts/{{ post.id }}/react" class="form-inline">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
+                        <input type="hidden" name="emoji" value="{{ emoji }}">
+                        <button type="submit"
+                                class="post-picker__btn fp-btn fp-btn--sub fp-btn--square{% if emoji in viewer_reacted %} post-picker__btn--active fp-sub--accent{% endif %}"
+                                aria-label="Toggle reaction {{ emoji }}"
+                                aria-pressed="{{ 'true' if emoji in viewer_reacted else 'false' }}">{{ emoji }}</button>
+                      </form>
+                    {% endfor %}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </details>
+          </details>
+        {% endif %}
+      </div>
+
+      {% if current_user and viewer_can_delete_post %}
+        <form method="post" action="/posts/{{ post.id }}/delete" class="form-inline post-detail__delete">
+          <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
+          <button type="submit" class="fp-btn fp-btn--danger fp-btn--sm"
+                  onclick="return confirm('Delete this post? Reactions and comments will be removed too.');">
+            Delete post
+          </button>
+        </form>
       {% endif %}
     </div>
-
-    {% if current_user and viewer_can_delete_post %}
-      <form method="post" action="/posts/{{ post.id }}/delete" class="form-inline post-detail__delete">
-        <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
-        <button type="submit" class="danger"
-                onclick="return confirm('Delete this post? Reactions and comments will be removed too.');">
-          Delete post
-        </button>
-      </form>
-    {% endif %}
   </article>
 
   <section id="comments" class="post-comments" aria-label="Comments">
-    <h2>Comments</h2>
+    <h2 class="fp-text-xl">Comments</h2>
     {% if not comments %}
-      <p class="muted post-comments__empty">No comments yet.</p>
+      <p class="post-comments__empty fp-text-sm fp-text-muted">No comments yet.</p>
     {% else %}
-      <ul class="post-comments__list">
+      <ul class="post-comments__list fp-list">
         {% for comment in comments %}
-          <li class="post-comments__row">
-            <a href="/{{ comment.author.username }}" class="post-comments__author">
-              {{ comment.author.username }}
-            </a>
-            <time class="muted post-comments__time" datetime="{{ comment.created_at.isoformat() if comment.created_at else '' }}">
-              {{ comment.created_at.strftime("%Y-%m-%d %H:%M") if comment.created_at else "" }}
-            </time>
-            <p class="post-comments__body">{{ comment.body }}</p>
-            {% if comment_delete_map.get(comment.id) %}
-              <form method="post" action="/posts/{{ post.id }}/comments/{{ comment.id }}/delete" class="form-inline">
-                <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
-                <button type="submit" class="post-comments__delete"
-                        onclick="return confirm('Delete this comment?');">Delete</button>
-              </form>
-            {% endif %}
+          <li class="post-comments__row fp-list__item">
+            <div class="fp-list__content fp-stack fp-stack--tight">
+              <div class="fp-row fp-row--tight fp-row--baseline">
+                <a href="/{{ comment.author.username }}" class="post-comments__author fp-list__title">{{ comment.author.username }}</a>
+                <time class="post-comments__time fp-text-xs fp-text-muted" datetime="{{ comment.created_at.isoformat() if comment.created_at else '' }}">
+                  {{ comment.created_at.strftime("%Y-%m-%d %H:%M") if comment.created_at else "" }}
+                </time>
+              </div>
+              <p class="post-comments__body fp-text-sm">{{ comment.body }}</p>
+              {% if comment_delete_map.get(comment.id) %}
+                <form method="post" action="/posts/{{ post.id }}/comments/{{ comment.id }}/delete" class="form-inline">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
+                  <button type="submit" class="post-comments__delete fp-btn fp-btn--danger fp-btn--sm"
+                          onclick="return confirm('Delete this comment?');">Delete</button>
+                </form>
+              {% endif %}
+            </div>
           </li>
         {% endfor %}
       </ul>
@@ -140,14 +150,16 @@
     {% if current_user %}
       <form method="post" action="/posts/{{ post.id }}/comments" class="post-comments__compose">
         <input type="hidden" name="_csrf" value="{{ csrf_token or '' }}">
-        <label for="comment-body" class="post-comments__compose-label">Add a comment</label>
-        <textarea id="comment-body" name="body" rows="3" required maxlength="4000"></textarea>
-        <p class="form-actions">
-          <button type="submit" class="primary">Post comment</button>
-        </p>
+        <div class="fp-field">
+          <label for="comment-body" class="post-comments__compose-label fp-field__label">Add a comment</label>
+          <textarea class="fp-textarea" id="comment-body" name="body" rows="3" required maxlength="4000"></textarea>
+        </div>
+        <div class="fp-btn-group">
+          <button type="submit" class="fp-btn fp-btn--primary">Post comment</button>
+        </div>
       </form>
     {% else %}
-      <p class="muted post-comments__anon">
+      <p class="post-comments__anon fp-text-sm fp-text-muted">
         <a href="/login?next=/posts/{{ post.id }}">Log in</a> to comment.
       </p>
     {% endif %}
@@ -155,56 +167,20 @@
 
   <style>
     /* ============================================================
-     * Post detail — 900px cap, square tile, BLP design tokens.
-     * Inline comments stay on this surface (the permalink); chips +
-     * picker mirror the feed so the chrome stays consistent.
+     * Post detail — a 900px reading column. Comments stay inline on
+     * this surface (the permalink); chips + picker mirror the feed.
+     * Layout glue only: the card, chips, badges, buttons, modal and
+     * list rows are FlatPlanet primitives.
      * ============================================================ */
     .post-detail {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 24px;
       max-width: 900px;
       margin-inline: auto;
-      transition: border-color var(--t-tile);
     }
-    .post-detail:hover { border-color: var(--color-main); }
-    .post-detail__header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .post-detail__kind {
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      font-size: 11px;
-    }
-    .post-detail__title {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-    }
-    .post-detail__author {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 0;
-    }
-    .post-detail__author-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--text);
-      font-weight: 600;
-    }
-    .post-detail__author-link:hover { color: var(--color-main); text-decoration: none; }
-    .post-detail__time { font-size: 12px; }
-    .post-detail__body p { margin: 8px 0; }
+    /* The article primitive would otherwise centre a 760px column
+     * inside the card. */
+    .post-detail .fp-article { max-width: none; margin-inline: 0; }
+
+    /* Long words, URLs and code never force horizontal scroll. */
     .post-detail__title,
     .post-detail__body,
     .post-detail__body p,
@@ -220,202 +196,39 @@
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
-    .post-detail__repo {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin: 0;
-    }
-    .post-detail__repo-link { font-weight: 600; color: var(--text); }
-    .post-detail__repo-link:hover { color: var(--color-main); text-decoration: none; }
+    .post-comments__body { white-space: pre-wrap; }
 
-    .post-detail__reactions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      margin-top: 4px;
-    }
+    .post-detail__reactions { margin-top: var(--fp-space-2); }
+    .post-detail__delete { margin-top: var(--fp-space-2); }
 
-    /* Reaction chips on the detail page — mirror feed styling for
-     * consistency across the two surfaces. */
-    .post-detail__chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 30px;
-      padding: 0 12px;
-      font: 500 13px/1 'Pretendard', system-ui, sans-serif;
-      color: var(--text-sub);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      cursor: pointer;
-      list-style: none;
-      transition: background var(--t-base), border-color var(--t-base), color var(--t-base);
-    }
-    .post-detail__chip::-webkit-details-marker { display: none; }
-    .post-detail__chip::marker { display: none; content: ""; }
-    .post-detail__chip:hover {
-      border-color: var(--color-main);
-      color: var(--text);
-    }
-    .post-detail__chip:active,
-    .post-detail__chip:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
-    .post-detail__chip--active {
-      background: var(--blp-paper-blue);
-      border-color: var(--color-main);
-      color: var(--text);
-    }
-    .post-detail__chip--picker {
-      font-weight: 700;
-      font-size: 16px;
-      line-height: 1;
-    }
-    .post-detail__chip--readonly {
-      cursor: default;
-    }
-    .post-detail__chip-count {
-      font-weight: 600;
-      font-size: 13px;
-    }
-    .post-detail__delete { margin-top: 8px; }
-
-    /* Picker modal chrome (shared with feed). */
-    .post-picker__overlay {
-      position: fixed;
-      inset: 0;
-      background: color-mix(in srgb, var(--text) 40%, transparent);
-      display: grid;
-      place-items: center;
-      padding: 16px;
-      z-index: 100;
-      overflow: hidden;
-    }
-    .post-picker__card {
-      width: 100%;
-      max-width: 480px;
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .post-picker__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .post-picker__header h3 { margin: 0; }
+    /* Picker modal — native <details> drives the FlatPlanet modal. */
+    details[data-modal][open] > .fp-modal-backdrop { opacity: 1; visibility: visible; }
+    details[data-modal][open] > .fp-modal-backdrop > .fp-modal { transform: none; }
+    /* A transformed card would become the containing block of its own
+     * fixed-position modal, so an open modal pins its card still. */
+    .fp-card:has(details[data-modal][open]) { transform: none; }
+    /* Picker grid — 8 buttons per row. */
     .post-picker__grid {
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
-      gap: 4px;
+      gap: var(--fp-space-1);
     }
     .post-picker__grid .form-inline { min-width: 0; margin: 0; }
-    .post-picker__btn {
-      width: 100%;
-      height: 40px;
-      font-size: 20px;
-      line-height: 1;
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: 0;
-      cursor: pointer;
-      transition: background var(--t-base), border-color var(--t-base);
-    }
-    .post-picker__btn:hover { border-color: var(--color-main); }
-    .post-picker__btn:active,
-    .post-picker__btn:focus-visible {
-      border-color: var(--el-active);
-      background: var(--blp-light-dark-blue);
-      outline: none;
-    }
-    .post-picker__btn--active {
-      background: var(--blp-paper-blue);
-      border-color: var(--color-main);
-    }
-    .post-modal__close {
-      cursor: pointer;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      color: var(--text-sub);
-      background: var(--tile-bg);
-      border: var(--border-el) solid var(--color-inactive);
-      border-radius: var(--radius-pill);
-      font: 700 14px/1 'Pretendard', system-ui, sans-serif;
-      text-decoration: none;
-      transition: border-color var(--t-base), color var(--t-base);
-    }
-    .post-modal__close:hover {
-      color: var(--el-active);
-      border-color: var(--el-active);
-      text-decoration: none;
-    }
+    .post-picker__btn { width: 100%; min-width: 0; }
 
     .post-comments {
-      margin: 24px auto 0;
+      margin: var(--fp-space-8) auto 0;
       max-width: 900px;
-    }
-    .post-comments h2 { margin: 0 0 12px; }
-    .post-comments__list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: var(--fp-space-4);
     }
-    .post-comments__row {
-      background: var(--tile-bg);
-      border: var(--border-tile) solid var(--color-inactive);
-      border-radius: 0;
-      padding: 12px 16px;
-      transition: border-color var(--t-tile);
-    }
-    .post-comments__row:hover { border-color: var(--color-main); }
-    .post-comments__author {
-      font-weight: 600;
-      color: var(--text);
-    }
-    .post-comments__author:hover { color: var(--color-main); text-decoration: none; }
-    .post-comments__time { font-size: 12px; margin-left: 8px; }
-    .post-comments__body {
-      margin: 8px 0 0;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-    }
-    .post-comments__delete {
-      background: transparent;
-      color: var(--blp-deep-red);
-      border: var(--border-el) solid transparent;
-      padding: 4px 10px;
-      font-size: 12px;
-      margin-top: 8px;
-    }
-    .post-comments__delete:hover { border-color: var(--blp-deep-red); color: var(--blp-deep-red); background: transparent; }
     .post-comments__compose {
-      margin-top: 16px;
       max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--fp-space-4);
     }
-    .post-comments__compose-label {
-      font-weight: 600;
-      margin-top: 0;
-    }
-    .post-comments__empty { margin: 12px 0; }
-    .post-comments__anon { margin-top: 12px; }
     .form-inline { display: inline; }
   </style>
 {% endblock %}

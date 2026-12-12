@@ -326,14 +326,17 @@ class TestSpaceRuntimeTab:
         response = client.get("/alice/demo-space")
         assert response.status_code == 200
         body = response.text
-        assert 'class="space-runtime__chip space-runtime__chip--stopped"' in body
-        assert 'class="space-runtime__panel space-runtime__panel--stopped"' in body
+        assert (
+            'class="space-runtime__chip space-runtime__chip--stopped '
+            'fp-badge fp-badge--neutral fp-badge--dot"' in body
+        )
+        assert 'class="space-runtime__panel space-runtime__panel--stopped fp-empty"' in body
         assert "This Space is currently stopped" in body
         assert "<iframe" not in body
         assert "Open the Space" not in body
         # The Runtime tab owns the runtime state — no sidebar tile, and
         # the metadata sidebar is collapsed out of the way.
-        assert '<section class="repo-sidebar__tile repo-sidebar__tile--runtime"' not in body
+        assert '<section class="repo-sidebar__tile repo-sidebar__tile--runtime fp-card"' not in body
         assert 'class="repo-layout repo-layout--runtime"' in body
 
     async def test_container_space_with_unreachable_podman_renders_failed_state(
@@ -347,8 +350,14 @@ class TestSpaceRuntimeTab:
         response = client.get("/alice/podman-space")
         assert response.status_code == 200
         body = response.text
-        assert 'class="space-runtime__chip space-runtime__chip--failed"' in body
-        assert 'class="space-runtime__panel space-runtime__panel--error"' in body
+        assert (
+            'class="space-runtime__chip space-runtime__chip--failed '
+            'fp-badge fp-badge--danger fp-badge--dot"' in body
+        )
+        assert (
+            'class="space-runtime__panel space-runtime__panel--error fp-alert fp-alert--danger"'
+            in body
+        )
         assert "This Space could not start" in body
         assert 'role="alert"' in body
         assert "error code: runtime_failed" in body
@@ -371,12 +380,15 @@ class TestSpaceRuntimeTab:
         )
         assert response.status_code == 200
         body = response.text
-        assert 'class="space-runtime__panel space-runtime__panel--error"' in body
+        assert (
+            'class="space-runtime__panel space-runtime__panel--error fp-alert fp-alert--danger"'
+            in body
+        )
         assert "error code: space_start_failed" in body
         assert "podman socket" in body
         # The form outcome replaces the stopped panel, it does not
         # stack a second Start button next to it.
-        assert 'class="space-runtime__panel space-runtime__panel--stopped"' not in body
+        assert 'class="space-runtime__panel space-runtime__panel--stopped fp-empty"' not in body
 
     async def test_bare_space_url_is_the_runtime_tab_and_card_moves_to_card_url(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -387,8 +399,8 @@ class TestSpaceRuntimeTab:
         assert bare.status_code == 200
         bare_body = bare.text
         assert '<main class="main--space-runtime">' in bare_body
-        assert 'class="space-runtime__bar"' in bare_body
-        assert 'tabs__link--active">Runtime</a>' in bare_body
+        assert 'class="space-runtime__bar fp-row fp-row--between"' in bare_body
+        assert 'tabs__link--active fp-tab is-active">Runtime</a>' in bare_body
 
         alias = client.get("/alice/landing-space/runtime")
         assert alias.status_code == 200
@@ -397,9 +409,9 @@ class TestSpaceRuntimeTab:
         card = client.get("/alice/landing-space/card")
         assert card.status_code == 200
         card_body = card.text
-        assert 'class="space-runtime__bar"' not in card_body
+        assert 'class="space-runtime__bar fp-row fp-row--between"' not in card_body
         assert '<main class="main--space-runtime">' not in card_body
-        assert 'class="tabs__link tabs__link--active">Space card</a>' in card_body
+        assert 'class="tabs__link tabs__link--active fp-tab is-active">Space card</a>' in card_body
 
     async def test_space_tab_order_leads_with_runtime_and_model_tab_order_is_unchanged(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -439,7 +451,10 @@ class TestSpaceRuntimeTab:
             "Files",
             "Community",
         ]
-        assert 'href="/alice/tab-order-model" class="tabs__link tabs__link--active"' in model
+        assert (
+            'href="/alice/tab-order-model" class="tabs__link tabs__link--active fp-tab is-active"'
+            in model
+        )
 
     async def test_runtime_url_is_404_for_models_and_datasets(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -481,7 +496,10 @@ class TestSpaceRuntimeTab:
         response = client.get("/alice/running-demo")
         assert response.status_code == 200
         body = response.text
-        assert 'class="space-runtime__chip space-runtime__chip--running"' in body
+        assert (
+            'class="space-runtime__chip space-runtime__chip--running '
+            'fp-badge fp-badge--success fp-badge--dot"' in body
+        )
         assert 'class="space-runtime__frame"' in body
         # The iframe MUST take the path-relative run URL; the absolute
         # `url` only backs the new-tab link (reverse-proxy safe).
@@ -502,8 +520,11 @@ class TestSpaceRuntimeTab:
         assert response.status_code == 200
         body = response.text
         # Big CTA in the stopped panel AND the slim header strip.
-        assert 'class="space-runtime__btn space-runtime__btn--start space-runtime__btn--lg"' in body
-        assert 'class="space-runtime__btn space-runtime__btn--start"' in body
+        assert (
+            'class="space-runtime__btn space-runtime__btn--start space-runtime__btn--lg '
+            'fp-btn fp-btn--primary fp-btn--lg"' in body
+        )
+        assert 'class="space-runtime__btn space-runtime__btn--start fp-btn fp-btn--sub"' in body
         assert 'action="/alice/demo-run/space/start"' in body
         assert "OUTO_SPACES_RUNTIME_ENABLED" not in body
         client.post("/api/auth/logout")
@@ -513,7 +534,7 @@ class TestSpaceRuntimeTab:
     ) -> None:
         client = await self._seed_space(app, seed_approved_user, name="anon-view-space")
         body = client.get("/alice/anon-view-space").text
-        assert 'class="space-runtime__panel space-runtime__panel--stopped"' in body
+        assert 'class="space-runtime__panel space-runtime__panel--stopped fp-empty"' in body
         assert 'action="/alice/anon-view-space/space/start"' not in body
         assert 'action="/alice/anon-view-space/space/stop"' not in body
         # Settings stays owner/admin-only, Runtime stays public.
@@ -533,9 +554,12 @@ class TestSpaceRuntimeTab:
         response = client.get("/alice/disabled-space")
         assert response.status_code == 200
         body = response.text
-        assert 'class="space-runtime__panel space-runtime__panel--notice"' in body
+        assert 'class="space-runtime__panel space-runtime__panel--notice fp-empty"' in body
         assert "OUTO_SPACES_RUNTIME_ENABLED" in body
-        assert 'class="space-runtime__chip space-runtime__chip--disabled"' in body
+        assert (
+            'class="space-runtime__chip space-runtime__chip--disabled '
+            'fp-badge fp-badge--neutral fp-badge--dot"' in body
+        )
         assert 'action="/alice/disabled-space/space/start"' not in body
         assert 'action="/alice/disabled-space/space/stop"' not in body
         assert "<iframe" not in body
@@ -545,8 +569,11 @@ class TestSpaceRuntimeTab:
     ) -> None:
         client = await self._seed_space(app, seed_approved_user, name="tile-space")
         body = client.get("/alice/tile-space/card").text
-        assert '<section class="repo-sidebar__tile repo-sidebar__tile--runtime"' in body
-        assert 'class="repo-sidebar__runtime-chip repo-sidebar__runtime-chip--stopped"' in body
+        assert '<section class="repo-sidebar__tile repo-sidebar__tile--runtime fp-card"' in body
+        assert (
+            'class="repo-sidebar__runtime-chip repo-sidebar__runtime-chip--stopped '
+            'fp-badge fp-badge--neutral fp-badge--dot"' in body
+        )
         # The 220px sidebar preview is gone; the app lives on Runtime.
         assert "<iframe" not in body
 

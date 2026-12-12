@@ -126,13 +126,13 @@ class TestProfilePageLayout:
 
         # Both tile anchors are present in the layout grid.
         assert 'class="profile-layout"' in body
-        assert 'class="profile-tile"' in body
-        assert 'class="profile-repos"' in body
+        assert 'class="profile-tile fp-card"' in body
+        assert 'class="profile-repos fp-card"' in body
 
         # Left tile appears before the right tile in the markup so the
         # visual split matches the design.
-        left = body.find('class="profile-tile"')
-        right = body.find('class="profile-repos"')
+        left = body.find('class="profile-tile fp-card"')
+        right = body.find('class="profile-repos fp-card"')
         assert left != -1 and right != -1
         assert left < right, "profile tile must render before repos tile"
 
@@ -173,8 +173,9 @@ class TestProfilePageLayout:
         assert "Alice Z." in body
         # Bio + interests + links all surface in the left tile.
         assert "Building tiny models" in body
-        # Two `<span class="pill ...">` entries for the interests.
-        assert body.count('class="pill"') >= 2
+        # Two FlatPlanet neutral badges (`<span class="fp-badge fp-badge--neutral">`)
+        # for the interests.
+        assert body.count('<span class="fp-badge fp-badge--neutral">') >= 2
         # Each external link renders an `target="_blank"` anchor.
         for needle in (
             'href="https://alice.example.com"',
@@ -204,8 +205,8 @@ class TestProfilePageLayout:
         assert "Recent activity" in body
         assert "/alice/colored" in body
         # The "created" and "pushed" chips both render with distinct
-        # classes (the chip text uses an inner span; the BLP palette
-        # chip background is set by CSS only — we anchor on the class).
+        # classes (the chip text uses an inner span; the chip background is
+        # set by CSS only — we anchor on the class).
         assert "profile-tile__activity-chip--repo" in body
         assert "profile-tile__activity-chip--push" in body
 
@@ -226,14 +227,16 @@ class TestProfilePageLayout:
         # Profile page catalog card has no `background-color:` style.
         profile = client.get("/alice")
         body = profile.text
-        card_block = body.split('<article class="card"', 1)[1].split("</article>", 1)[0]
+        card_block = body.split('<article class="fp-card fp-card--outlined"', 1)[1].split(
+            "</article>", 1
+        )[0]
         assert "background-color:" not in card_block
 
         # Repo header tile has no inline style either.
         view = client.get("/alice/plain")
-        header_block = view.text.split('<section class="repo-header"', 1)[1].split("</section>", 1)[
-            0
-        ]
+        header_block = view.text.split('<section class="repo-header fp-card"', 1)[1].split(
+            "</section>", 1
+        )[0]
         assert "background-color:" not in header_block
 
 
@@ -406,7 +409,7 @@ class TestProfileEditPage:
         assert response.status_code == 200
         body = response.text
         # In-page error block + the typed values are preserved.
-        assert 'class="errors"' in body
+        assert '<div class="fp-alert fp-alert--danger" role="alert">' in body
         assert "http" in body.lower()
         assert "ftp://nope.example.com" in body
         assert "Alice" in body
@@ -434,7 +437,7 @@ class TestProfileEditPage:
         )
         assert response.status_code == 200
         body = response.text
-        assert 'class="errors"' in body
+        assert '<div class="fp-alert fp-alert--danger" role="alert">' in body
         assert "2000" in body
 
     async def test_edit_post_stranger_returns_403(
@@ -491,19 +494,21 @@ class TestRepoColorTint:
         # Repo header tile carries the tint.
         view = client.get("/alice/tinted-model")
         assert view.status_code == 200
-        header_block = view.text.split('<section class="repo-header"', 1)[1].split("</section>", 1)[
-            0
-        ]
-        assert "color-mix(in srgb, #dbedff 14%, var(--tile-bg))" in header_block.lower()
+        header_block = view.text.split('<section class="repo-header fp-card"', 1)[1].split(
+            "</section>", 1
+        )[0]
+        assert "color-mix(in srgb, #dbedff 14%, var(--fp-surface))" in header_block.lower()
 
         # Catalog card carries the tint too.
         models = client.get("/models")
-        card_block = models.text.split('<article class="card"', 1)[1].split("</article>", 1)[0]
+        card_block = models.text.split('<article class="fp-card"', 1)[1].split("</article>", 1)[0]
         assert "background-color:" in card_block
 
         # The profile page's repo card is tinted too.
         profile = client.get("/alice")
-        profile_card = profile.text.split('<article class="card"', 1)[1].split("</article>", 1)[0]
+        profile_card = profile.text.split('<article class="fp-card fp-card--outlined"', 1)[1].split(
+            "</article>", 1
+        )[0]
         assert "background-color:" in profile_card
 
     async def test_new_without_color_persists_none_and_omits_tint(
@@ -530,15 +535,15 @@ class TestRepoColorTint:
         )
 
         view = client.get("/alice/plain-model")
-        header_block = view.text.split('<section class="repo-header"', 1)[1].split("</section>", 1)[
-            0
-        ]
+        header_block = view.text.split('<section class="repo-header fp-card"', 1)[1].split(
+            "</section>", 1
+        )[0]
         assert "background-color:" not in header_block
 
         profile = client.get("/alice")
         # Find the card for plain-model specifically.
         plain_card_re = (
-            r'<article class="card"[^>]*>'
+            r'<article class="fp-card fp-card--outlined"[^>]*>'
             r"(?:(?!</article>).)*?plain-model"
             r"(?:(?!</article>).)*?</article>"
         )
@@ -569,9 +574,9 @@ class TestRepoColorTint:
         assert response.status_code == 303
 
         view = client.get("/alice/switchable")
-        header_block = view.text.split('<section class="repo-header"', 1)[1].split("</section>", 1)[
-            0
-        ]
+        header_block = view.text.split('<section class="repo-header fp-card"', 1)[1].split(
+            "</section>", 1
+        )[0]
         assert "background-color:" in header_block
         assert "#b8e1d8" in header_block.lower()
 
@@ -604,9 +609,9 @@ class TestRepoColorTint:
         )
 
         view = client.get("/alice/switchable")
-        header_block = view.text.split('<section class="repo-header"', 1)[1].split("</section>", 1)[
-            0
-        ]
+        header_block = view.text.split('<section class="repo-header fp-card"', 1)[1].split(
+            "</section>", 1
+        )[0]
         assert "background-color:" not in header_block
 
     async def test_color_picker_stranger_returns_403(
@@ -777,9 +782,9 @@ class TestProfileReadme:
         response = client.get("/alice")
         assert response.status_code == 200
         body = response.text
-        # The README tile renders inside `article.profile-readme`. The
-        # BLP tile chrome lives in profile.html's page-local CSS, so
-        # the class name is profile-local (not the repo card class).
+        # The README tile renders inside `article.profile-readme`. The card
+        # chrome comes from the FlatPlanet classes in profile.html, so the
+        # class name is profile-local (not the repo card class).
         assert 'class="profile-readme' in body
         # Body is sanitized + rendered as HTML through the same card
         # pipeline the model card tab uses.
@@ -800,7 +805,7 @@ class TestProfileReadme:
         # selectors inside the inline `<style>` block.
         assert 'class="profile-readme' not in body
         # The right repos tile is still present (Models / Datasets / Spaces).
-        assert 'class="profile-repos"' in body
+        assert 'class="profile-repos fp-card"' in body
 
     async def test_profile_readme_absent_when_readme_missing(
         self,

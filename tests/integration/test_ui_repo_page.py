@@ -3,10 +3,10 @@
 Covers the v0.3.0 contract:
 
     * Header row renders `owner/name`, the clone-url copy button, and
-      the like / follow capsule buttons with correct counts and filled
+      the like / follow buttons with correct counts and filled
       state for the viewer when they've liked / are following.
     * Tabs (card / files / community) are separate URLs and the selected
-      tab uses the permanent-selection filled capsule.
+      tab is marked as the active one.
     * The card tab renders the README markdown + sidebar front-matter.
     * The files tab lists the seeded tree; empty repos show a friendly
       empty state instead of a 500.
@@ -138,7 +138,7 @@ def _seed_bare_repo_bytes(
 
 
 class TestRepoHeader:
-    """The header row exposes owner/name + copy + like + follow capsules."""
+    """The header row exposes owner/name + copy + like + follow buttons."""
 
     async def test_header_renders_owner_name_and_copy_button(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -179,7 +179,7 @@ class TestRepoHeader:
         response = client.get("/alice/like-anon")
         assert response.status_code == 200
         body = response.text
-        # Capsule button present, count = 0, log-in hint for anonymous viewers.
+        # Button present, count = 0, log-in hint for anonymous viewers.
         assert "like-count" in body
         assert 'title="Log in to like"' in body
         # Like POST is gated → anonymous GET is just the page; we cover the
@@ -200,7 +200,7 @@ class TestRepoHeader:
         response = client.get("/alice/follow-anon")
         assert response.status_code == 200
         body = response.text
-        # Follow capsule targets the OWNER (alice), not the viewer.
+        # Follow button targets the OWNER (alice), not the viewer.
         assert "follow-count" in body
         assert "follower" in body or "Follow" in body
         assert 'title="Log in to follow"' in body
@@ -238,12 +238,15 @@ class TestRepoHeader:
         assert response.status_code == 200
         body = response.text
         # The like <button> element carries the filled-state attribute.
-        assert 'class="like-btn like-btn--active"' in body or "like-btn like-btn--active" in body
+        assert (
+            'class="like-btn like-btn--active fp-btn fp-btn--sub fp-btn--sm fp-btn--sub--accent"'
+            in body
+        )
         assert 'like-count">1</span>' in body or ">1</span>" in body
 
 
 class TestRepoTabs:
-    """Tabs are separate URLs; the active tab uses the filled capsule."""
+    """Tabs are separate URLs; the active tab is marked with `is-active`."""
 
     async def test_tab_links_use_separate_urls(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -288,8 +291,11 @@ class TestRepoTabs:
         response = client.get("/alice/active-files/files")
         assert response.status_code == 200
         body = response.text
-        # The Files tab carries the filled capsule (active class).
-        assert 'href="/alice/active-files/files" class="tabs__link tabs__link--active"' in body
+        # The Files tab is the active one (`is-active` class).
+        assert (
+            'href="/alice/active-files/files" '
+            'class="tabs__link tabs__link--active fp-tab is-active"' in body
+        )
 
     async def test_community_tab_is_marked_active_when_visited(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -306,7 +312,10 @@ class TestRepoTabs:
         response = client.get("/alice/active-com/community")
         assert response.status_code == 200
         body = response.text
-        assert 'href="/alice/active-com/community" class="tabs__link tabs__link--active"' in body
+        assert (
+            'href="/alice/active-com/community" '
+            'class="tabs__link tabs__link--active fp-tab is-active"' in body
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -384,13 +393,13 @@ class TestRepoCardTab:
         response = client.get("/alice/no-md")
         assert response.status_code == 200
         body = response.text
-        assert "empty-state" in body
+        assert '<article class="fp-empty">' in body
         assert "README" in body or "push" in body.lower()
 
         response = client.get("/alice/no-md")
         assert response.status_code == 200
         body = response.text
-        assert "empty-state" in body
+        assert '<article class="fp-empty">' in body
         assert "README" in body or "push" in body.lower()
 
     async def test_empty_repo_renders_friendly_empty_state(
@@ -409,7 +418,7 @@ class TestRepoCardTab:
         assert response.status_code == 200
         body = response.text
         # No 500; the page renders an empty state on the card tab.
-        assert "empty-state" in body
+        assert '<article class="fp-empty">' in body
 
     async def test_dataset_repo_renders_dataset_card_tab(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -467,7 +476,7 @@ class TestRepoFilesTab:
         response = client.get("/alice/listed/files")
         assert response.status_code == 200
         body = response.text
-        # Files tab renders a BLP square table listing dirs first, then files.
+        # Files tab renders a FlatPlanet table listing dirs first, then files.
         # Nested entries (src/util.py) only appear when drilling into `src`.
         assert "files-table" in body
         for needle in ("README.md", "config.json", "src/"):
@@ -495,7 +504,7 @@ class TestRepoFilesTab:
 
         response = client.get("/alice/empty-files/files")
         assert response.status_code == 200
-        assert "empty-state" in response.text
+        assert '<article class="fp-empty">' in response.text
 
     async def test_files_tab_traversal_returns_empty_state_not_500(
         self,
@@ -688,13 +697,16 @@ class TestLikeFormPost:
         # Redirects back to the page (referrer is present → same path).
         assert response.headers["location"] == "/alice/like-toggle"
 
-        # Re-render shows count = 1 and the filled capsule.
+        # Re-render shows count = 1 and the like button in its active state.
         again = client.get("/alice/like-toggle")
         assert again.status_code == 200
         body = again.text
         assert 'like-count">1</span>' in body or ">1</span>" in body
         # The class on the <button> element flips on when the viewer liked.
-        assert 'class="like-btn like-btn--active"' in body
+        assert (
+            'class="like-btn like-btn--active fp-btn fp-btn--sub fp-btn--sm fp-btn--sub--accent"'
+            in body
+        )
 
         # Toggling again unsets the like.
         csrf = _form_csrf(client, "/alice/like-toggle")
@@ -709,9 +721,12 @@ class TestLikeFormPost:
         body = again.text
         assert 'like-count">0</span>' in body or ">0</span>" in body
         # Filled-state class must be gone from the button element itself.
-        assert 'class="like-btn like-btn--active"' not in body
-        # The empty-state class is still present on the button.
-        assert 'class="like-btn"' in body
+        assert (
+            'class="like-btn like-btn--active fp-btn fp-btn--sub fp-btn--sm fp-btn--sub--accent"'
+            not in body
+        )
+        # The resting (not-liked) button is still present in its plain state.
+        assert 'class="like-btn fp-btn fp-btn--sub fp-btn--sm"' in body
 
     async def test_like_post_without_csrf_returns_403(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -1031,7 +1046,7 @@ class TestRepoSettingsTab:
         assert "settings_error=" in response.headers["location"]
         followed = client.get(response.headers["location"])
         assert followed.status_code == 200
-        assert 'class="errors"' in followed.text
+        assert 'class="fp-alert fp-alert--danger" role="alert"' in followed.text
 
     async def test_settings_post_stranger_returns_403(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -1251,7 +1266,7 @@ class TestThreadedComments:
         response = client.get("/alice/thread/community")
         assert response.status_code == 200
         body = response.text
-        assert body.count('class="comment comment--reply"') == 2
+        assert body.count('class="comment comment--reply fp-list__item"') == 2
         assert "comment-reply-form" in body
         assert "Reply to reply" in body
 
@@ -1964,7 +1979,9 @@ class TestFilesViewerSplitLayout:
         assert '<article class="files-viewer' not in body
         # Wide-mode marker absent — empty class hook from base.html.
         assert '<main class="main--files-view">' not in body
-        assert "<main>" in body
+        # The <main> element is present with an EMPTY class (the
+        # `main_class` hook renders nothing on this tab).
+        assert '<main class="">' in body
 
     async def test_split_view_and_default_tab_share_the_same_listing(
         self,
@@ -2458,7 +2475,7 @@ class TestMainClassPerTab:
         files_body = client.get("/alice/wide-space/files").text
         assert '<main class="main--space-runtime">' not in files_body
         assert '<main class="main--files-view">' not in files_body
-        assert "<main>" in files_body
+        assert '<main class="">' in files_body
 
     async def test_model_repo_keeps_the_default_main_class_on_every_tab(
         self,
@@ -2489,7 +2506,7 @@ class TestMainClassPerTab:
             "/alice/mainclass-model/community",
         ):
             body = client.get(url).text
-            assert "<main>" in body, url
+            assert '<main class="">' in body, url
             assert '<main class="main--space-runtime">' not in body, url
             # No Runtime tab on a model repo.
             assert ">Runtime</a>" not in body, url

@@ -263,7 +263,7 @@ def _kind_to_nav(repo_kind: str) -> str | None:
 # Repo accent color palette (UI chrome — pick from a curated, BLP-friendly
 # set so the catalog never gets garish). The same list is reused by the
 # profile-page edit form (no JS color picker) and the repo header picker.
-# The hex values come from the 디자인.md auxiliary palette (§3.2).
+# The hex values are soft tones of the BLP palette that FlatPlanet is built on.
 # ---------------------------------------------------------------------------
 
 
@@ -764,7 +764,7 @@ async def _render_repo_page(
 
     # Spaces runtime tile — present only when the repo IS a space. The
     # disabled branch surfaces an admin hint (set OUTO_SPACES_RUNTIME_ENABLED)
-    # instead of Start/Stop capsules; any exception vs Podman is swallowed
+    # instead of Start/Stop buttons; any exception vs Podman is swallowed
     # and shown as a "failed" tile rather than 500.
     space_runtime: dict[str, Any] | None = None
     if repo.kind == "space":
@@ -897,11 +897,12 @@ async def static_asset(filename: str) -> Response:
     """Serve bundled static assets (wheel-packaged under assets/static/).
 
     Only an explicit allowlist of extensions is served — no path traversal,
-    no other content types. The response body is content (BLP chrome rules
-    do not apply to it), but the route is chrome so the allowlist is
-    closed. SVG is allowed because the project ships its own logo asset;
-    serving arbitrary user content here would be unsafe, so anything that
-    doesn't appear in `assets/static/` of the packaged wheel 404s.
+    no other content types. The response body is content, but the route is
+    chrome, so the allowlist is closed. SVG is allowed because the project
+    ships its own logo asset; CSS is allowed for the shell glue stylesheet
+    (`app.css`); serving arbitrary user content here would be unsafe, so
+    anything that does not appear in `assets/static/` of the packaged wheel
+    404s.
     """
     if "/" in filename or "\\" in filename:
         raise NotFoundError(f"no such asset: {filename}")
@@ -910,6 +911,8 @@ async def static_asset(filename: str) -> Response:
         content_type = "application/javascript"
     elif filename.endswith(".svg"):
         content_type = "image/svg+xml"
+    elif filename.endswith(".css"):
+        content_type = "text/css"
     if content_type is None:
         raise NotFoundError(f"no such asset: {filename}")
     # Reading via importlib.resources keeps ASYNC240 happy (async route) and
@@ -922,6 +925,33 @@ async def static_asset(filename: str) -> Response:
     return Response(
         content=asset_ref.read_bytes(),
         media_type=content_type,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@router.get("/static/flatplanet/{filename}", include_in_schema=False)
+async def static_flatplanet_asset(filename: str) -> Response:
+    """Serve the vendored FlatPlanet stylesheets (only `.css`).
+
+    FlatPlanet is vendored verbatim under `assets/static/flatplanet/`
+    (see the `NOTICE.md` beside it). Only `.css` is served from this
+    prefix — the `NOTICE.md` and anything else under it 404s — with the
+    same traversal guards and cache header as `/static/{filename}`.
+    """
+    if "/" in filename or "\\" in filename:
+        raise NotFoundError(f"no such asset: {filename}")
+    if not filename.endswith(".css"):
+        raise NotFoundError(f"no such asset: {filename}")
+    # Same access pattern as `static_asset`: importlib.resources keeps
+    # ASYNC240 happy and works from a wheel zip or a source tree.
+    import importlib.resources as resources
+
+    asset_ref = resources.files("outo_models.assets") / "static" / "flatplanet" / filename
+    if not asset_ref.is_file():
+        raise NotFoundError(f"no such asset: {filename}")
+    return Response(
+        content=asset_ref.read_bytes(),
+        media_type="text/css",
         headers={"Cache-Control": "public, max-age=3600"},
     )
 

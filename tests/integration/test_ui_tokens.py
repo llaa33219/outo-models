@@ -231,8 +231,8 @@ class TestListAndRevoke:
         assert "first" in body
         assert "second" in body
         # The 8-char prefixes are visible.
-        assert body.count('class="pill token-prefix"') == 2
-        assert body.count('class="danger revoke-btn"') == 2
+        assert body.count('class="token-prefix fp-badge fp-badge--neutral fp-text-mono"') == 2
+        assert body.count('class="revoke-btn fp-btn fp-btn--danger fp-btn--sm"') == 2
 
     async def test_revoke_removes_token_and_redirects(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -282,10 +282,11 @@ def body_contains_empty_state(body: str) -> bool:
 
 
 class TestPageChrome:
-    """The page renders with BLP Minimal Tile chrome: Pretendard, square
-    tiles, capsule buttons, no UI-chrome gradients."""
+    """The page renders inside the FlatPlanet shell (vendored stylesheets
+    in order, then the glue sheet that carries the Pretendard webfont) and
+    carries no UI-chrome gradients."""
 
-    async def test_page_uses_pretendard_and_capsule_inputs(
+    async def test_page_loads_flatplanet_shell_without_gradients(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
     ) -> None:
         client, _, _ = app
@@ -294,8 +295,20 @@ class TestPageChrome:
         response = client.get("/settings/tokens")
         assert response.status_code == 200
         body = response.text
-        # Font family inherited from base.html.
-        assert "'Pretendard', system-ui" in body
+        # The FlatPlanet stylesheets load in upstream order, followed by
+        # the shell glue (`app.css` carries the Pretendard @font-face).
+        head = body.split("<head>", 1)[1].split("</head>", 1)[0]
+        links = (
+            "/static/flatplanet/tokens.css",
+            "/static/flatplanet/base.css",
+            "/static/flatplanet/elevation.css",
+            "/static/flatplanet/components.css",
+            "/static/flatplanet/components-2.css",
+            "/static/app.css",
+        )
+        positions = [head.find(f'<link rel="stylesheet" href="{href}">') for href in links]
+        assert -1 not in positions, positions
+        assert positions == sorted(positions), positions
         # No gradients on the UI chrome (the dark `pre` is content per §0.1).
         assert "linear-gradient" not in body
         assert "radial-gradient" not in body

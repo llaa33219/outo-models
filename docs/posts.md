@@ -32,7 +32,7 @@ posts render an EXCERPT in the feed (`feed_excerpt`, whole paragraphs
 up to 400 chars, ellipsis, "Read more") — the full sanitized body
 renders only on the detail page. Body text, titles, repo chips, and
 comment bodies wrap long unbroken tokens (`overflow-wrap: anywhere`;
-`pre`/`code` use `pre-wrap`) so no content can escape its tile or
+`pre`/`code` use `pre-wrap`) so no content can escape its card or
 modal horizontally, and every overlay clips overflow. Every popup
 on the posts surface — the per-post **Comments** modal, the feed's
 **New post** modal (short-form only), and the reaction **picker**
@@ -101,8 +101,8 @@ a button row: a post shows only its **applied reactions** as chips
 (`emoji count`), each chip a toggle form for that emoji, with the
 viewer's own reaction highlighted. Adding a new reaction opens the
 **picker** popover (a `<details>` disclosure triggered by a `+`
-capsule) listing all 26 glyphs as compact toggle buttons. The home
-page's compact post tiles show the applied-chips summary only — no
+chip) listing all 26 glyphs as compact toggle buttons. The home
+page's compact post cards show the applied-chips summary only — no
 picker, no modals on the home grid.
 
 ## Comments
@@ -133,8 +133,7 @@ serve that role. Instead the home tiles four kinds:
 | Top datasets | same `Repo.downloads_count` ordering, scoped to `kind = 'dataset'` |
 | Recently updated Spaces | `Repo.updated_at` desc for `kind = 'space'` — the Spaces v2 runtime does **not** persist a `running_since` timestamp; "longest-running" is approximated by most-recently-updated, and the tile carries a footnote making that explicit |
 
-Each tile is a BLP square tile (2px border, no radius, instant border
-hover per `디자인.md §1.3 / §5.1`) with a small kind pill ("Post" /
+Each tile is a FlatPlanet card (`fp-card`) with a small kind badge ("Post" /
 "Model" / "Dataset" / "Space") so the mix reads at a glance.
 
 ## Privacy
@@ -160,10 +159,11 @@ visibility rules).
 ## Profile page
 
 Every user profile (`/{username}`) lists the user's posts in a "Posts"
-section below Models / Datasets / Spaces. Newest first, limit 20, the
-same compact BLP tile shape as the home tiles. Private-repo-linked
-posts surface the chip only to viewers who can see the repo, exactly
-as on the feed.
+section below Models / Datasets / Spaces. Newest first, limit 20, as
+compact list rows (`fp-list` / `fp-list__item`) inside the repositories
+card — a step lighter than the home tiles. Private-repo-linked posts
+surface the chip only to viewers who can see the repo, exactly as on the
+feed.
 
 ## DB schema
 

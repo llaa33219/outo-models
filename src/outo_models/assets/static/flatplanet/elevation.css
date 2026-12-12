@@ -1,0 +1,233 @@
+/* ==========================================================================
+   FlatPlanet — Elevation System
+
+   THE CONTRACT
+   ------------
+   Every shadow in the library is `(positive px) (positive px) 0 <ink>`:
+
+     * both offsets are POSITIVE and EQUAL
+     * the blur radius is 0
+     * the spread is 0
+
+   Three consequences, all of them mandatory:
+
+     * A shadow ALWAYS falls to the bottom-right. There is no upward
+       shadow, no leftward shadow and no diagonal that leans anywhere
+       else. A variant is a different SIZE, never a different direction.
+
+     * A positive spread (`0 0 0 6px`) paints ink on all four sides.
+       That is a border, not a shadow, and it is forbidden — use a real
+       `border:` declaration instead.
+
+     * Equal offsets are what make a shadow read as a printed block
+       instead of a glow: the light source sits in the top-left corner
+       and the ink falls to the bottom-right like a print on paper.
+
+   THE TWO ELEMENT KINDS
+   ---------------------
+   The kind of an element decides both its border and its shadow.
+
+   MAIN element
+     No border — ever. Its outline IS a hard shadow: a solid block of
+     ink with zero blur, offset by the SAME amount on X and Y (`6px 6px 0`
+     by default). On hover it presses DOWN (positive translateY) and its
+     shadow SHRINKS (offset gets smaller, e.g. `6px 6px 0` -> `2px 2px 0`).
+
+   SUB element
+     A real INLINE border (4px, or 2px under 40px tall) drawn inside the
+     layout box, and NO resting shadow. Flat is the resting state — the
+     border alone carries the outline. On hover it lifts UP (negative
+     translateY) and a shadow APPEARS (`3px 3px 0`).
+
+   WHY THE BORDER IS REAL
+   ----------------------
+   An inline border is drawn inside the layout box, so it counts towards
+   the element's size, aligns with neighbouring borders and rounds with
+   the element's own radius. A border faked with a box-shadow ring sits
+   outside the box, doubles the visible edge and makes a sub element look
+   like a main element.
+
+   HOVER: THE ONE INVARIANT
+   ------------------------
+   The direction of the movement and the direction of the shadow change
+   must always agree:
+
+     down + shadow shrinks   the press — a main element sinking into the
+                              surface it was floating on            ALLOWED
+     up   + shadow appears   the lift — a sub element leaving its
+                              parent                                  ALLOWED
+     down + shadow grows                                           ALLOWED
+     up   + shadow shrinks   FORBIDDEN — a rising element must never
+                              lose its shadow
+
+   MAIN elements therefore only ever press DOWN, SUB elements only ever
+   lift UP. A main element never rises.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   MAIN ELEMENT
+   -------------------------------------------------------------------------- */
+.fp-elev {
+  --fp-elev-h: 6px;
+  /* `.fp-elev` has no background of its own — it sits directly on the
+     page, so its text belongs to the PAGE context, not to a surface.
+     Saying so explicitly keeps it correct in both themes. */
+  --fp-text: var(--fp-text-page);
+  --fp-text-muted: var(--fp-text-page-muted);
+  --fp-text-subtle: var(--fp-text-page-subtle);
+  --fp-text-accent: var(--fp-text-accent-page);
+  --fp-text-danger: var(--fp-text-danger-page);
+  --fp-text-success: var(--fp-text-success-page);
+  --fp-text-warning: var(--fp-text-warning-page);
+  color: var(--fp-text);
+  position: relative;
+  /* A main element carries no border: the shadow is its outline. */
+  border: none;
+  box-shadow: var(--fp-elev-h) var(--fp-elev-h) 0 var(--fp-shadow-color-sub);
+  transition:
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    border-color var(--fp-duration-default) var(--fp-ease);
+}
+
+/* The press: the shadow collapses to 2px and the element descends by the
+   difference, so the shadow's outer edge never moves. */
+.fp-elev:hover,
+.fp-elev:focus-visible,
+.fp-elev:active {
+  box-shadow: 2px 2px 0 var(--fp-shadow-color-sub);
+  transform: translateY(calc((var(--fp-elev-h) - 2px)));
+}
+
+/* --- The one direction -------------------------------------------------
+   A hard shadow has exactly one legal direction: down-right. This class
+   is the explicit spelling of it, kept so that markup can say what it
+   means. There is no `--up`, `--left`, `--right` or `--down-right`:
+   those either lean the wrong way (illegal) or are indistinguishable
+   from this one (noise).
+   ---------------------------------------------------------------------- */
+/* --- Height scale ---------------------------------------------------- */
+/* `.fp-elev--surface` is for the demos that draw a SURFACE — a light
+   panel floating over the page. Its text belongs to that surface, not to
+   the page it floats on. */
+.fp-elev--surface {
+  --fp-text: var(--fp-text-surface);
+  --fp-text-muted: var(--fp-text-surface-muted);
+  --fp-text-subtle: var(--fp-text-surface-subtle);
+  --fp-text-accent: var(--fp-text-accent-surface);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  color: var(--fp-text);
+}
+.fp-elev--1 { --fp-elev-h: 3px; }
+.fp-elev--2 { --fp-elev-h: 6px; }
+.fp-elev--3 { --fp-elev-h: 9px; }
+.fp-elev--4 { --fp-elev-h: 14px; }
+
+/* --------------------------------------------------------------------------
+   SUB ELEMENT
+   A real inline border and a flat resting state. The shadow arrives with
+   the lift.
+
+   The border colour is read from `--fp-sub-border-color`, which is unset
+   by default. A modifier that sets it therefore wins the cascade without
+   having to out-specify the component's own `border:` declaration.
+   -------------------------------------------------------------------------- */
+.fp-sub {
+  --fp-elev-h-sub: 3px;
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  transition:
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    border-color var(--fp-duration-default) var(--fp-ease);
+}
+.fp-sub:hover,
+.fp-sub:focus-within {
+  box-shadow: var(--fp-elev-h-sub) var(--fp-elev-h-sub) 0 var(--fp-shadow-color-sub);
+  transform: translateY(calc(var(--fp-elev-h-sub) * -1));
+}
+.fp-sub--1 { --fp-elev-h-sub: 2px; }
+.fp-sub--2 { --fp-elev-h-sub: 3px; }
+.fp-sub--3 { --fp-elev-h-sub: 5px; }
+
+/* --------------------------------------------------------------------------
+   THE BORDERLESS SUB ELEMENT — `.fp-sub--borderless`
+
+   The QUIETEST tier of the sub element. A sub element normally carries
+   a real inline border; this modifier removes it and changes nothing
+   else. The element is still a sub element in every respect:
+
+     * no resting shadow
+     * on hover it lifts UP and the shadow APPEARS
+
+   It exists for the case where a sub element should be PRESENT but
+   should not compete for attention — a row of navigation links, a
+   toolbar of quiet controls — where a 4px border on every item would
+   turn a quiet list into a set of boxes.
+
+       <a class="fp-navbar__link fp-sub--borderless" href="#">Foundations</a>
+
+   THE LAYOUT-SHIFT TRAP
+   ---------------------
+   A component such as `.fp-navbar__link` declares its border as
+   `border: 4px solid transparent`, not `border: none`. That is
+   deliberate: a transparent border still OCCUPIES space, so when the
+   link becomes active and takes a real border colour, nothing around
+   it moves. A component that declared `border: none` and then gained a
+   border would grow by 4px on every side the moment it was activated.
+
+   So this modifier must NOT be written as `border: none`. That would
+   (a) remove the reserved space and cause a layout shift the moment the
+   element changed state, and (b) lose the specificity fight with the
+   component's own `border:` rule, because `elevation.css` is loaded
+   BEFORE `components.css`.
+
+   Instead it sets the border WIDTH to zero through the same custom
+   property the components read their border width from:
+
+       --fp-sub-border-width: 0;
+
+   The box keeps its exact size in every state — the border is simply
+   not drawn — so nothing reflows, and the modifier wins the cascade
+   without any specificity fight, because it never declares a `border`
+   at all.
+
+   The colour property is left alone: it is meaningless at width zero,
+   and a later `.fp-sub--accent` on the same element must still be able
+   to set it.
+   -------------------------------------------------------------------------- */
+.fp-sub--borderless {
+  --fp-sub-border-width: 0;
+  --fp-sub-border-width-sm: 0;
+}
+
+/* --------------------------------------------------------------------------
+   THE ACCENT BORDER — the sanctioned way to emphasise a sub element.
+
+   The accent does not make a sub element bigger and does not move it;
+   it recolours the one border that is already there. One mechanism, one
+   modifier, usable on any sub element:
+
+       <div class="fp-list__item fp-sub--accent">…</div>
+
+   Because the colour travels through a custom property rather than
+   through a `border-color` declaration, the modifier never has to win a
+   specificity fight with the component's own border.
+   -------------------------------------------------------------------------- */
+.fp-sub--accent {
+  --fp-sub-border-color: var(--fp-accent-border);
+}
+
+/* --------------------------------------------------------------------------
+   STATIC SHADOWS — no press behaviour. Same contract: down-right, hard.
+   -------------------------------------------------------------------------- */
+.fp-shadow-1    { box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-shadow-2    { box-shadow: 6px 6px 0 var(--fp-shadow-color-sub); }
+.fp-shadow-3    { box-shadow: 9px 9px 0 var(--fp-shadow-color-sub); }
+.fp-shadow-4    { box-shadow: 14px 14px 0 var(--fp-shadow-color-sub); }
+.fp-shadow-none { box-shadow: none; }

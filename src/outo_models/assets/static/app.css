@@ -1,0 +1,137 @@
+/* ==========================================================================
+   outo-models — shell glue and project corrections for FlatPlanet.
+
+   What lives here is (1) the Pretendard `@font-face` declarations, (2) the
+   page-shell layout glue, (3) the native `<details>` dropdown state that
+   replaces FlatPlanet's JS-driven `.is-open` toggle, and four documented
+   project corrections: (4) dark-theme contrast, (5) rendered-markdown prose,
+   (6) native control resets, and (7) the check box outline.
+   ========================================================================== */
+
+/* --- 1. Pretendard (all 9 weights) ------------------------------------
+   `font-display: swap` keeps text visible during CDN load; on internal /
+   offline installs the browser falls back through the system-ui stack
+   declared on `body`. CSP: font-src 'self' https://cdn.jsdelivr.net. */
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Thin.woff2') format('woff2');
+  font-weight: 100; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-ExtraLight.woff2') format('woff2');
+  font-weight: 200; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Light.woff2') format('woff2');
+  font-weight: 300; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Regular.woff2') format('woff2');
+  font-weight: 400; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Medium.woff2') format('woff2');
+  font-weight: 500; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-SemiBold.woff2') format('woff2');
+  font-weight: 600; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Bold.woff2') format('woff2');
+  font-weight: 700; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-ExtraBold.woff2') format('woff2');
+  font-weight: 800; font-display: swap;
+}
+@font-face {
+  font-family: 'Pretendard';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Black.woff2') format('woff2');
+  font-weight: 900; font-display: swap;
+}
+
+/* --- 2. Page-shell layout glue ----------------------------------------- */
+.page-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.page-shell > main { flex: 1 1 auto; min-width: 0; }
+.page-inner { padding-block: var(--fp-space-8); }
+/* Keeps the brand on the same left edge as the page content on wide
+   screens; falls back to 24px on narrow ones. */
+.site-header .fp-navbar { padding-inline: max(var(--fp-space-6), calc((100% - var(--fp-container)) / 2 + var(--fp-space-6))); }
+.nav-section { display: flex; align-items: center; gap: var(--fp-space-3); }
+.nav-spacer { flex: 1 1 auto; }
+
+/* --- 3. Profile dropdown: native [open] replaces FlatPlanet's .is-open */
+.nav-dropdown > summary { list-style: none; }
+.nav-dropdown > summary::-webkit-details-marker { display: none; }
+.nav-dropdown > summary::marker { content: ""; }
+.nav-dropdown[open] > .fp-dropdown__menu { opacity: 1; visibility: visible; transform: translateY(0); }
+.profile-chip { padding-block: 0; gap: var(--fp-space-2); }
+.nav-dropdown__caret {
+  font-size: var(--fp-text-xs);
+  line-height: 1;
+  transition: transform var(--fp-duration-default) var(--fp-ease);
+}
+.nav-dropdown[open] .nav-dropdown__caret { transform: rotate(180deg); }
+
+/* --- 4. Dark-theme contrast corrections -------------------------------
+   Upstream's dark theme maps the neutral fill to a dark tone while the text
+   on it stays the surface ink, so a few neutral fills become unreadable on
+   the light surface. Each override changes colour in the dark theme only. */
+[data-theme="dark"] .site-footer {
+  background: var(--fp-surface-inverse-soft);
+  color: var(--fp-dark-light-deep);
+}
+[data-theme="dark"] .fp-code,
+[data-theme="dark"] .fp-article :not(pre) > code,
+[data-theme="dark"] :where(.fp-article) pre {
+  color: var(--fp-text-fill);
+  background: var(--fp-bg-gray);
+}
+[data-theme="dark"] .fp-table tbody tr:hover,
+[data-theme="dark"] .fp-dropdown__item:hover {
+  background: var(--fp-dark-light);
+}
+
+/* --- 5. Rendered markdown ---------------------------------------------
+   Upstream `.fp-article` styles h2-h4, lists and tables, but not h1, <pre>
+   or inline <code>. The scope is :where(.fp-article) so a `fp-text-*`
+   utility class on a heading still wins. */
+:where(.fp-article) h1 { font-size: var(--fp-text-2xl); }
+:where(.fp-article) h2 { font-size: var(--fp-text-xl); }
+:where(.fp-article) h3 { font-size: var(--fp-text-lg); }
+:where(.fp-article) h4 { font-size: var(--fp-text-md); }
+:where(.fp-article) pre {
+  padding: var(--fp-space-4);
+  color: var(--fp-code-fg);
+  background: var(--fp-code-bg);
+  border-radius: var(--fp-radius-sm);
+  overflow-x: auto;
+}
+:where(.fp-article) pre code { padding: 0; color: inherit; background: none; }
+:where(.fp-article) :not(pre) > code {
+  padding: 0.05em 0.35em;
+  color: var(--fp-text);
+  background: var(--fp-bg-gray);
+  border-radius: 0;
+}
+
+/* --- 6. Native control resets -----------------------------------------
+   Upstream's reset does not cover <fieldset>, so a grouped set of fields
+   shows the browser's default groove border and padding. */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* --- 7. Check box outline ---------------------------------------------
+   Upstream draws the check box as a borderless fill ("the fill is the
+   outline"). On the white card this project uses, an unchecked box then has
+   no visible outline at all, so the mark gets a real border. This is the one
+   place project CSS adds a border to a FlatPlanet primitive. */
+.fp-check__box { border: var(--fp-border-width-sm) solid var(--fp-line-strong); }
+.fp-check input:checked + .fp-check__box { border-color: var(--fp-ink); }

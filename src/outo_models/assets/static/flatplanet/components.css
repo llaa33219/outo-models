@@ -1,0 +1,1712 @@
+/* ==========================================================================
+   FlatPlanet — Components
+   Buttons · Forms · Badges · Cards · Tables · Tabs · Accordion
+
+   CONVENTIONS
+   -----------
+   MAIN element   no border, hard down-right shadow (see elevation.css).
+   SUB element    4px border, flat at rest, lifts on hover.
+   Blue (#007bff) is an ACCENT — it appears on the single most important
+   action of a view, never on everything. Most surfaces stay BLP White.
+   ========================================================================== */
+
+/* ==========================================================================
+   BUTTONS
+   ========================================================================== */
+.fp-btn {
+  --fp-btn-bg: var(--fp-fill);
+  --fp-btn-fg: var(--fp-fill-fg);
+  --fp-elev-h: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-3) var(--fp-space-6);
+  min-height: 48px;
+  font-size: var(--fp-text-base);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--fp-btn-fg);
+  background: var(--fp-btn-bg);
+  border: none;
+  border-radius: var(--fp-radius-md);
+  box-shadow: var(--fp-elev-h) var(--fp-elev-h) 0 var(--fp-shadow-color-sub);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    border-color var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    opacity var(--fp-duration-fast) var(--fp-ease);
+}
+.fp-btn:hover:not(:disabled):not([aria-disabled="true"]),
+.fp-btn:focus-visible:not(:disabled) {
+  transform: translateY(calc((var(--fp-elev-h) - 2px)));
+  box-shadow: 2px 2px 0 var(--fp-shadow-color-sub);
+}
+/* The press: a MAIN element bottoms out — the shadow disappears
+   entirely and the button sinks by the full height of the shadow it
+   just lost, so the shadow's outer edge still never moves. */
+.fp-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(var(--fp-elev-h));
+  box-shadow: none;
+}
+.fp-btn:disabled,
+.fp-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.fp-btn:hover:not(:disabled) .fp-btn__icon { transform: translateX(2px); }
+.fp-btn__icon {
+  display: inline-flex;
+  transition: transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-btn__icon--start { margin-left: -4px; }
+.fp-btn__icon--end { margin-right: -4px; }
+.fp-btn:hover:not(:disabled) .fp-btn__icon--start { transform: translateX(-2px); }
+
+/* --- Variants ---------------------------------------------------------
+   FIVE buttons, nothing else:
+
+     MAIN — no border, ever; the hard shadow is the outline.
+       fp-btn--primary    the ONE accent fill per view: BLP Blue,
+                          deepening as it is pressed
+       fp-btn--secondary  plain BLP White
+
+     SUB — flat at rest; on hover it lifts and the shadow appears.
+       fp-btn--ghost      borderless, the quietest tier
+       fp-btn--sub        a real border in BLP LIGHT ULTRA DEEP DARK
+       fp-btn--sub--accent  the same border in BLP Blue — the one
+                          sanctioned way to emphasise a sub button
+
+   The status fills (danger / success / warning) below are not
+   emphasis; they are the colour of the consequence itself.
+   ---------------------------------------------------------------------- */
+.fp-btn--primary {
+  --fp-btn-bg: var(--fp-accent-fill);
+  --fp-btn-fg: var(--fp-on-accent);
+}
+.fp-btn--primary:hover:not(:disabled):not([aria-disabled="true"]),
+.fp-btn--primary:focus-visible:not(:disabled) { --fp-btn-bg: var(--fp-accent-fill-hover); }
+.fp-btn--primary:active:not(:disabled):not([aria-disabled="true"]) { --fp-btn-bg: var(--fp-accent-fill-active); }
+
+.fp-btn--secondary {
+  --fp-btn-bg: var(--fp-fill);
+  --fp-btn-fg: var(--fp-fill-fg);
+}
+.fp-btn--secondary:hover:not(:disabled) { --fp-btn-bg: var(--fp-bg-gray); }
+/* The press darkens one step further: the palette's LIGHT DEEP DARK,
+   the same quiet darkening every sub button takes. */
+.fp-btn--secondary:active:not(:disabled):not([aria-disabled="true"]) { --fp-btn-bg: var(--fp-dark-light-deep); }
+
+/* The borderless SUB. It declares no border of its own — not even a
+   transparent one — so the base button's `border: none` stands. */
+.fp-btn--ghost {
+  --fp-btn-bg: var(--fp-fill);
+  --fp-btn-fg: var(--fp-fill-fg);
+  box-shadow: none;
+}
+/* The button's own hover rule is more specific than the ghost's, so
+   the ghost states the same specificity to take the hover state over. */
+.fp-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]),
+.fp-btn--ghost:focus-visible:not(:disabled) {
+  --fp-btn-bg: var(--fp-bg-gray);
+  transform: translateY(-3px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+/* The press: the lift collapses a little, the shadow shrinks with it,
+   and the fill darkens to the palette's LIGHT DEEP DARK. */
+.fp-btn--ghost:active:not(:disabled):not([aria-disabled="true"]) {
+  --fp-btn-bg: var(--fp-dark-light-deep);
+  transform: translateY(-1px);
+  box-shadow: 1px 1px 0 var(--fp-shadow-color-sub);
+}
+
+/* The bordered SUB. Its border is the palette's LIGHT ULTRA DEEP DARK
+   (#94989e): quiet enough not to shout, dark enough to read as an
+   outline. */
+.fp-btn--sub {
+  --fp-btn-bg: var(--fp-fill);
+  --fp-btn-fg: var(--fp-fill-fg);
+  box-shadow: none;
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-dark-light-ultra-deep));
+}
+.fp-btn--sub:hover:not(:disabled):not([aria-disabled="true"]),
+.fp-btn--sub:focus-visible:not(:disabled) {
+  --fp-btn-bg: var(--fp-bg-gray);
+  transform: translateY(-3px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+.fp-btn--sub:active:not(:disabled):not([aria-disabled="true"]) {
+  --fp-btn-bg: var(--fp-dark-light-deep);
+  transform: translateY(-1px);
+  box-shadow: 1px 1px 0 var(--fp-shadow-color-sub);
+}
+
+/* The ACCENTED sub — the border, and only the border, turns BLP Blue. */
+.fp-btn--sub--accent { --fp-sub-border-color: var(--fp-accent-border); }
+
+.fp-btn--danger {
+  --fp-btn-bg: var(--fp-danger);
+  --fp-btn-fg: var(--fp-on-danger);
+}
+.fp-btn--danger:hover:not(:disabled) { --fp-btn-bg: var(--fp-danger-hover); }
+
+.fp-btn--success {
+  --fp-btn-bg: var(--fp-success);
+  /* The bright green (#00d620) is far too light to carry white text —
+     it is only 1.96:1 — so it carries the palette's darkest. */
+  --fp-btn-fg: var(--fp-on-success);
+}
+.fp-btn--success:hover:not(:disabled) { --fp-btn-bg: var(--fp-success-hover); }
+
+.fp-btn--warning {
+  --fp-btn-bg: var(--fp-warning);
+  --fp-btn-fg: var(--fp-on-warning);
+}
+.fp-btn--warning:hover:not(:disabled) { --fp-btn-bg: var(--fp-warning-hover); }
+
+
+/* --- Sizes -------------------------------------------------------------
+   Radii shrink only where a short height forces it (per the 36px rule).
+   ---------------------------------------------------------------------- */
+.fp-btn--lg { min-height: 60px; padding: var(--fp-space-4) var(--fp-space-8); font-size: var(--fp-text-md); --fp-elev-h: 5px; }
+.fp-btn--sm { min-height: 36px; padding: var(--fp-space-2) var(--fp-space-4); font-size: var(--fp-text-sm); border-radius: var(--fp-radius-sm); --fp-elev-h: 3px; border-width: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)); }
+/* The XS button keeps a 3px shadow like the small one: a 2px shadow
+   collapses to 2px on hover — zero travel, no press. 3px leaves the
+   1px of sink the press needs. */
+.fp-btn--xs { min-height: 28px; padding: var(--fp-space-1) var(--fp-space-3); font-size: var(--fp-text-xs); border-radius: var(--fp-radius-xs); --fp-elev-h: 3px; border-width: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)); }
+
+.fp-btn--block { display: flex; width: 100%; }
+.fp-btn--pill { border-radius: var(--fp-radius-pill); }
+.fp-btn--square { border-radius: var(--fp-radius-xs); }
+
+/* Icon-only buttons */
+.fp-btn--icon { padding: 0; width: 48px; min-height: 48px; flex: 0 0 auto; }
+.fp-btn--icon.fp-btn--lg { width: 60px; min-height: 60px; }
+.fp-btn--icon.fp-btn--sm { width: 36px; min-height: 36px; }
+.fp-btn--icon.fp-btn--xs { width: 28px; min-height: 28px; }
+
+/* --- Button group ------------------------------------------------------ */
+.fp-btn-group {
+  display: inline-flex;
+  gap: var(--fp-space-3);
+  flex-wrap: wrap;
+}
+.fp-btn-group--attached { gap: 0; }
+.fp-btn-group--attached .fp-btn {
+  border-radius: 0;
+  margin-right: -2px;
+}
+.fp-btn-group--attached .fp-btn:first-child { border-radius: var(--fp-radius) 0 0 var(--fp-radius); }
+.fp-btn-group--attached .fp-btn:last-child { border-radius: 0 var(--fp-radius) var(--fp-radius) 0; }
+/* Attached buttons are still MAIN buttons, so they press like one:
+   on hover the shadow collapses to 2px, and pressed to the bottom it
+   disappears while the button sinks by its full height. The button
+   rises above its neighbours so its own shadow never lands on them. */
+.fp-btn-group--attached .fp-btn {
+  box-shadow: var(--fp-elev-h) var(--fp-elev-h) 0 var(--fp-shadow-color-sub);
+}
+.fp-btn-group--attached .fp-btn:hover:not(:disabled):not([aria-disabled="true"]),
+.fp-btn-group--attached .fp-btn:focus-visible:not(:disabled) {
+  transform: translateY(calc((var(--fp-elev-h) - 2px)));
+  box-shadow: 2px 2px 0 var(--fp-shadow-color-sub);
+  z-index: 1;
+}
+.fp-btn-group--attached .fp-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(var(--fp-elev-h));
+  box-shadow: none;
+  z-index: 1;
+}
+
+/* ==========================================================================
+   FORM CONTROLS — inputs are sub elements: 4px border, lift on hover.
+   ========================================================================== */
+.fp-field { display: flex; flex-direction: column; gap: var(--fp-space-2); }
+.fp-field__label {
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-text);
+  display: flex;
+  align-items: center;
+  gap: var(--fp-space-2);
+}
+.fp-field__required {
+  /* The required marker is TEXT, so it takes the danger text step — the
+     pure red is only 3.95:1 against white. */
+  color: var(--fp-text-danger);
+  font-weight: 800;
+}
+.fp-field__hint { font-size: var(--fp-text-xs); color: var(--fp-text-muted); }
+.fp-field__error { font-size: var(--fp-text-xs); color: var(--fp-text-danger); font-weight: 600; }
+.fp-field__success { font-size: var(--fp-text-xs); color: var(--fp-text-success); font-weight: 600; }
+
+.fp-input,
+.fp-select,
+.fp-textarea {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  --fp-elev-h-input: 3px;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--fp-space-3) var(--fp-space-5);
+  font-size: var(--fp-text-base);
+  color: var(--fp-fill-fg);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-md);
+  transition:
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    border-color var(--fp-duration-default) var(--fp-ease),
+    background-color var(--fp-duration-default) var(--fp-ease);
+  appearance: none;
+}
+.fp-input::placeholder,
+.fp-textarea::placeholder { color: var(--fp-text-subtle); }
+.fp-input:hover:not(:disabled),
+.fp-select:hover:not(:disabled),
+.fp-textarea:hover:not(:disabled) {
+  transform: translateY(calc(var(--fp-elev-h-input) * -1));
+  box-shadow: var(--fp-elev-h-input) var(--fp-elev-h-input) 0 var(--fp-shadow-color-sub);
+}
+.fp-input:focus,
+.fp-select:focus,
+.fp-textarea:focus {
+  outline: none;
+  border-color: var(--fp-line-strong);
+  transform: translateY(calc(var(--fp-elev-h-input) * -1));
+  box-shadow: var(--fp-elev-h-input) var(--fp-elev-h-input) 0 var(--fp-shadow-color-sub);
+}
+.fp-input:disabled,
+.fp-select:disabled,
+.fp-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  background: var(--fp-surface-sunken);
+}
+.fp-input.is-invalid,
+.fp-select.is-invalid,
+.fp-textarea.is-invalid { border-color: var(--fp-danger); }
+.fp-input.is-valid,
+.fp-select.is-valid,
+.fp-textarea.is-valid { border-color: var(--fp-success); }
+
+/* Each control states its own border, so the outline never depends on
+   which rule happens to win the cascade. */
+.fp-input { border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong)); }
+
+.fp-textarea {
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.fp-select {
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  padding-right: var(--fp-space-12);
+  background-image: var(--fp-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right var(--fp-space-5) center;
+  background-size: 18px;
+}
+
+.fp-input--sm,
+.fp-select--sm { min-height: 36px; padding: var(--fp-space-2) var(--fp-space-4); font-size: var(--fp-text-sm); border-radius: var(--fp-radius-sm); border-width: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)); }
+.fp-input--lg,
+.fp-select--lg { min-height: 60px; padding: var(--fp-space-4) var(--fp-space-6); font-size: var(--fp-text-md); }
+
+/* Input with a leading/trailing addon */
+.fp-input-group { display: flex; align-items: stretch; }
+.fp-input-group .fp-input { border-radius: 0; }
+.fp-input-group__addon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-3) var(--fp-space-4);
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-text-muted);
+  background: var(--fp-surface-sunken);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  white-space: nowrap;
+}
+.fp-input-group__addon:first-child { border-right: none; border-radius: var(--fp-radius) 0 0 var(--fp-radius); }
+.fp-input-group__addon:last-child { border-left: none; border-radius: 0 var(--fp-radius) var(--fp-radius) 0; }
+.fp-input-group > :first-child:not(.fp-input-group__addon) { border-radius: var(--fp-radius) 0 0 var(--fp-radius); }
+.fp-input-group > :last-child:not(.fp-input-group__addon) { border-radius: 0 var(--fp-radius) var(--fp-radius) 0; }
+.fp-input-group > :only-child { border-radius: var(--fp-radius); }
+
+/* Search input */
+.fp-search { position: relative; display: flex; align-items: center; }
+.fp-search__icon {
+  position: absolute;
+  left: var(--fp-space-4);
+  color: var(--fp-text-muted);
+  pointer-events: none;
+  display: flex;
+}
+.fp-search .fp-input { padding-left: var(--fp-space-12); }
+
+/* Checkbox & Radio — sub elements */
+.fp-check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--fp-space-3);
+  cursor: pointer;
+  font-size: var(--fp-text-base);
+  line-height: 1.5;
+  user-select: none;
+}
+.fp-check input { position: absolute; opacity: 0; width: 0; height: 0; }
+.fp-check__box {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  background: var(--fp-fill);
+  /* A control's face is a FILLED shape, not a quiet sub element: the
+     fill is the outline, so it carries no border — borders belong to
+     quiet sub elements, never to a mark you can tick. */
+  border: none;
+  border-radius: var(--fp-radius-xs);
+  transition:
+    background-color var(--fp-duration-fast) var(--fp-ease),
+    border-color var(--fp-duration-fast) var(--fp-ease),
+    box-shadow var(--fp-duration-fast) var(--fp-ease),
+    transform var(--fp-duration-fast) var(--fp-ease);
+}
+.fp-check:hover .fp-check__box {
+  transform: translateY(-2px);
+  box-shadow: 2px 2px 0 var(--fp-shadow-color-sub);
+}
+.fp-check input:checked + .fp-check__box { background: var(--fp-ink); }
+.fp-check input:checked + .fp-check__box::after {
+  content: "";
+  width: 12px;
+  height: 6px;
+  border-left: 3px solid var(--fp-on-ink);
+  border-bottom: 3px solid var(--fp-on-ink);
+  transform: rotate(-45deg) translate(1px, -2px);
+}
+.fp-check input:focus-visible + .fp-check__box {
+  outline: var(--fp-border-width-sm) solid var(--fp-accent);
+  outline-offset: 3px;
+}
+.fp-check input:disabled + .fp-check__box { opacity: 0.45; box-shadow: none; }
+.fp-check input:disabled ~ .fp-check__label { opacity: 0.5; }
+
+.fp-check--radio .fp-check__box { border-radius: var(--fp-radius-circle); }
+.fp-check--radio input:checked + .fp-check__box::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: var(--fp-radius-circle);
+  background: var(--fp-on-ink);
+  transform: none;
+}
+
+/* --------------------------------------------------------------------------
+   THE ACCENT VARIANT — `.fp-check--accent`
+
+   The DEFAULT checked state fills with the ink, because a checked box is
+   a statement about the state of the form, not an emphasis. Sometimes one
+   control has to be pointed at instead — a settings row that is the
+   subject of the screen, say — and then the accent does the pointing.
+
+   The OFF state is untouched: white surface, ink border, no accent
+   anywhere. An accent variant that coloured the unchecked box would be
+   shouting at a control that is doing nothing.
+
+   The tick stays white in both cases, so the mark reads as a mark and
+   not as part of the fill. */
+.fp-check--accent input:checked + .fp-check__box { background: var(--fp-accent-fill); }
+.fp-check--accent input:checked + .fp-check__box::after {
+  border-left-color: var(--fp-on-accent);
+  border-bottom-color: var(--fp-on-accent);
+}
+/* The radio's dot is a fill rather than a stroke, so it takes the
+   on-accent colour the same way the tick does. */
+.fp-check--accent.fp-check--radio input:checked + .fp-check__box::after {
+  background: var(--fp-on-accent);
+}
+
+.fp-check--card {
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  --fp-text: var(--fp-text-surface);
+  --fp-text-muted: var(--fp-text-surface-muted);
+  --fp-text-subtle: var(--fp-text-surface-subtle);
+  --fp-text-accent: var(--fp-text-accent-surface);
+  --fp-text-accent-label: var(--fp-text-accent-surface);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  /* The `color` must be stated HERE, not just the variables. `color` is
+     inherited as a RESOLVED value, so re-pointing `--fp-text` on a
+     descendant would not change the text it already inherited from the
+     page. Stating it makes the context real. */
+  color: var(--fp-text);
+  padding: var(--fp-space-4) var(--fp-space-5);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius);
+  background: var(--fp-surface);
+  transition:
+    border-color var(--fp-duration-default) var(--fp-ease),
+    background-color var(--fp-duration-default) var(--fp-ease);
+}
+.fp-check--card:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-check--card:has(input:checked) { background: var(--fp-bg-gray); border-color: var(--fp-sub-border-color, var(--fp-line-strong)); }
+
+/* Switch */
+.fp-switch { display: inline-flex; align-items: center; gap: var(--fp-space-3); cursor: pointer; user-select: none; }
+.fp-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.fp-switch__track {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  position: relative;
+  width: 58px;
+  height: 34px;
+  flex: 0 0 auto;
+  background: var(--fp-track);
+  /* The track is a FILLED control surface: the fill is the outline, so
+     it carries no border. */
+  border: none;
+  border-radius: var(--fp-radius-pill);
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-switch__thumb {
+  position: absolute;
+  /* The track is 34px, the thumb 24px: centred, that is 5px on every
+     side — not 3px, which parked the thumb 2px too high. */
+  top: 5px;
+  left: 5px;
+  width: 24px;
+  height: 24px;
+  background: var(--fp-switch-thumb-off);
+  border-radius: var(--fp-radius-circle);
+  /* The thumb rides INSIDE the track: it is part of the control, not an
+     object floating on it, so it carries no shadow of its own. */
+  box-shadow: none;
+  transition: transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-switch input:checked + .fp-switch__track { background: var(--fp-ink); }
+.fp-switch input:checked + .fp-switch__track .fp-switch__thumb {
+  transform: translateX(24px);
+  background: var(--fp-switch-thumb-on);
+}
+
+/* --------------------------------------------------------------------------
+   THE ACCENT VARIANT — `.fp-switch--accent`
+
+   Same rule as the checkbox: the OFF track is a neutral sunken surface
+   with an ink border, and the accent only appears once the switch is
+   actually ON. An off switch that glowed blue would be a lie about its
+   own state.
+
+   The thumb takes the ON colour of its own token because the lit track
+   and the unlit track have opposite polarities — there is no single
+   thumb colour that reads on both. */
+.fp-switch--accent input:checked + .fp-switch__track { background: var(--fp-accent-fill); }
+.fp-switch--accent input:checked + .fp-switch__track .fp-switch__thumb {
+  background: var(--fp-on-accent);
+}
+.fp-switch:hover .fp-switch__track { transform: translateY(-2px); box-shadow: 2px 2px 0 var(--fp-shadow-color-sub); }
+.fp-switch input:focus-visible + .fp-switch__track {
+  outline: var(--fp-border-width-sm) solid var(--fp-accent);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   RANGE SLIDER
+
+   THE MARKUP
+   ----------
+   The slider is a WRAPPER around the native input, because the track
+   pseudo-elements cannot host a fill:
+
+       <span class="fp-range">
+         <span class="fp-range__fill" aria-hidden="true"></span>
+         <input type="range" min="0" max="100" value="65">
+       </span>
+
+   `::-webkit-slider-runnable-track` and `::-moz-range-track` are
+   pseudo-elements themselves, so they cannot carry a child element.
+   The fill therefore lives on a real element — a plain block whose
+   WIDTH is the progress — and the native input sits on top of it.
+
+   WHY A BLOCK AND NOT A BACKGROUND
+   --------------------------------
+   The system bans gradients outright, and a hard stop is still a
+   gradient: `linear-gradient(ink, ink)` is a gradient declaration, and
+   the rule is about the declaration, not about the result. A flat block
+   whose width is the progress is the same picture with no gradient in
+   it at all — one rectangle of solid ink, clipped to the rail's
+   rounded ends.
+
+   THE THUMB IS A RECTANGLE THAT SITS INSIDE THE TRACK
+   ---------------------------------------------------
+   The thumb used to be a circle that rode ON TOP of the track: 28px tall
+   on a 14px rail, so it overflowed the track by 7px above and 7px
+   below. A handle that hangs over both edges of the rail reads as a
+   separate object sitting on the slider, not as a handle IN the slider.
+
+   THE GEOMETRY (measured in Chromium and Firefox)
+   -----------------------------------------------
+     track height        18px   the whole rail, border included
+     thumb height        10px   the whole handle, border included
+     thumb width         28px   clearly wider than it is tall
+     margin-top           2px   Chromium only — see below
+
+   `box-sizing: border-box` is declared on both, because the browser
+   pseudo-elements are NOT matched by the global `*` reset and would
+   otherwise be content-box, where the declared height and the rendered
+   height differ by the border.
+
+   A native range thumb is positioned by its TOP EDGE, so `margin-top` is
+   the vertical correction in Chromium: the thumb's centre must land on
+   the track's centre line. The obvious arithmetic is wrong by exactly
+   the track's border width, because Chromium aligns the thumb against
+   the INNER edge of the track and that 2px border is inside its 18px
+   box — the thumb already starts 2px below the track's top edge:
+
+       margin-top = (track height - thumb height) / 2 - track border
+                  = (18 - 10) / 2 - 2
+                  = 2px
+
+   Measured by painting the track and the thumb in flat probe colours
+   and scanning the rendered pixels: at 2px the thumb's centre lands
+   exactly on the track's centre line, with 4px of clearance above and
+   below and no overflow on either side.
+
+   Firefox centres a `::-moz-range-thumb` on the track by itself and
+   ignores `margin-top` entirely, so the same 2px is a no-op there and
+   the handle lands in exactly the same place in both engines.
+
+   With a 10px handle on an 18px rail the thumb never touches the top
+   or the bottom edge of the track, in either direction, in either
+   browser.
+
+   THE PROGRESS FILL
+   -----------------
+   The filled portion of the rail is a FLAT BLOCK, not a gradient: the
+   fill's width is `--fp-range-progress` (a percentage) and its colour
+   is a single flat `--fp-ink`. There is no ramp, no fade and no soft
+   edge anywhere — the fill stops dead where the thumb is.
+
+   The fill lives INSIDE the rail's border, so its height is the rail's
+   inner height and its radius is the rail's inner radius: the ink
+   follows the pill's curve instead of squaring off its corner. The
+   `inherit` picks up the rail's own radius, and the browser reduces it
+   to the radius the inner curve actually has.
+
+   The native input's own track is transparent. The rail the user sees
+   is drawn by the wrapper, so if the native track kept its background
+   it would cover the fill.
+
+   The input is pulled back over the wrapper's border by exactly the
+   border width, so its box — and therefore the native track inside it
+   — lands on the rail's outer edge. That is what keeps the thumb's
+   travel identical to the old track's: the native track still has its
+   own 2px border, so Chromium still aligns the thumb against its inner
+   edge and the 2px correction below still holds.
+
+   Firefox paints its own `::-moz-range-progress` on top of the track,
+   so that one is made transparent — otherwise Firefox would show a
+   second, differently-coloured fill on top of ours.
+
+   The CSS-ONLY fallback is `0%`: with no JavaScript the bar is simply
+   empty, which is honest — the control still works, it just does not
+   claim to know the value. The JavaScript in `flatplanet.js` keeps the
+   custom property in step with the input, and the fill has NO
+   transition, so dragging stays smooth.
+
+   The fill is the INK, not the accent: the accent is spent on one
+   element per view, and a slider that is being dragged is not the most
+   important thing on the screen.
+   -------------------------------------------------------------------------- */
+.fp-range {
+  --fp-range-progress: 0%;
+  --fp-range-track-h: 18px;
+  /* The thumb is a RECTANGLE that fills the rail top to bottom: the
+     rail's own height, no radius, no border. */
+  --fp-range-thumb-h: var(--fp-range-track-h);
+  --fp-range-thumb-w: 28px;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--fp-range-track-h);
+  /* The rail the user sees: BLP WHITE — a light rail against the grey
+     page, so the control's end edge is always visible. No border: the
+     fill is the outline. The progress block is painted on top of it. */
+  background: var(--fp-fill);
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+.fp-range__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: var(--fp-range-progress, 0%);
+  background: var(--fp-ink);
+  /* The fill inherits the rail's radius, which the browser reduces to
+     the rail's INNER radius — the curve the ink actually has to
+     follow. */
+  border-radius: inherit;
+  /* The fill is decoration, not content: it must never take a click
+     away from the slider. */
+  pointer-events: none;
+}
+.fp-range input[type="range"] {
+  position: absolute;
+  /* The wrapper has no border, so the input simply covers it exactly. */
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  /* Above the fill, so the native thumb and the pointer events both
+     land on the input. */
+  z-index: 1;
+}
+.fp-range input[type="range"]::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+  height: var(--fp-range-track-h);
+  /* The rail is the wrapper's job. The native track is a transparent
+     window onto the fill, so it must not paint over it. */
+  background: transparent;
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+.fp-range input[type="range"]::-webkit-slider-thumb,
+input.fp-range::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--fp-range-thumb-w);
+  height: var(--fp-range-thumb-h);
+  /* The thumb is the rail's full height, so there is nothing to centre:
+     Chromium's top-edge alignment lands it exactly on the rail's top
+     edge, and Firefox centres a full-height thumb over a same-height
+     track. margin-top: 0 in both. */
+  margin-top: 0;
+  background: var(--fp-fill);
+  /* The handle is a handle: a plain rectangle, full height, no border
+     and no radius — it reads as the grab-bar, not as a pill. */
+  border: none;
+  border-radius: 0;
+  transition: transform var(--fp-duration-fast) var(--fp-ease);
+}
+/* The hover lift is a SUB behaviour: the thumb rises and its shadow
+   appears — the shadow is the SAME 3px the sub lift uses everywhere,
+   so a rising handle never wears a shadow smaller than its travel. */
+.fp-range input[type="range"]::-webkit-slider-thumb:hover,
+input.fp-range::-webkit-slider-thumb:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+.fp-range input[type="range"]::-moz-range-track {
+  box-sizing: border-box;
+  height: var(--fp-range-track-h);
+  background: transparent;
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+/* Firefox paints its own progress bar over the track. It is made
+   transparent so that our flat fill is the ONLY fill, in every engine. */
+.fp-range input[type="range"]::-moz-range-progress {
+  background: transparent;
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+.fp-range input[type="range"]::-moz-range-thumb,
+input.fp-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--fp-range-thumb-w);
+  height: var(--fp-range-thumb-h);
+  background: var(--fp-fill);
+  border: none;
+  border-radius: 0;
+  transition: transform var(--fp-duration-fast) var(--fp-ease);
+}
+.fp-range input[type="range"]::-moz-range-thumb:hover,
+input.fp-range::-moz-range-thumb:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+
+/* A LEGACY `input.fp-range` — the markup from before the wrapper
+   existed. The rail and the thumb still render, and the geometry is
+   the same; only the progress fill is missing, because a bare input
+   has no child to put one in. */
+input.fp-range {
+  position: static;
+  height: var(--fp-range-track-h);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+input.fp-range::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+  height: var(--fp-range-track-h);
+  background: var(--fp-track);
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+input.fp-range::-moz-range-track {
+  box-sizing: border-box;
+  height: var(--fp-range-track-h);
+  background: var(--fp-track);
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+input.fp-range::-moz-range-progress {
+  background: transparent;
+  border: none;
+  border-radius: var(--fp-radius-pill);
+}
+
+/* ==========================================================================
+   BADGES · TAGS · CHIPS · PILLS — sub elements: 4px border.
+   ========================================================================== */
+.fp-badge {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-1) var(--fp-space-3);
+  min-height: 28px;
+  font-size: var(--fp-text-xs);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--fp-fill-fg);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  /* A badge is an EMPHASIS MARK, not a button: square corners, like the
+     highlight — no pill, no radius. */
+  border-radius: 0;
+  white-space: nowrap;
+}
+/* Status badges use the EMPHASIS-TEXT treatment: the tint background
+   carries the identity and the status's readable text colour sits on it
+   in bold — never a saturated fill with white text. A filled badge
+   carries no border: the fill is the outline. */
+.fp-badge--accent   { background: var(--fp-tint-info); color: var(--fp-tint-info-fg); border: none; }
+.fp-badge--success  { background: var(--fp-tint-success); color: var(--fp-tint-success-fg); border: none; }
+.fp-badge--danger   { background: var(--fp-tint-danger); color: var(--fp-tint-danger-fg); border: none; }
+.fp-badge--warning  { background: var(--fp-tint-warning); color: var(--fp-tint-warning-fg); border: none; }
+.fp-badge--info     { background: var(--fp-tint-info); color: var(--fp-tint-info-fg); border: none; }
+.fp-badge--soft     { background: var(--fp-tint-info); color: var(--fp-tint-info-fg); border: none; }
+.fp-badge--neutral  { background: var(--fp-bg-gray); color: var(--fp-text); border: none; }
+.fp-badge--dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--fp-radius-circle);
+  background: currentColor;
+  flex: 0 0 auto;
+}
+.fp-badge--lg { min-height: 34px; padding: var(--fp-space-2) var(--fp-space-4); font-size: var(--fp-text-sm); border-radius: 0; }
+
+/* Tag — removable */
+.fp-tag {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-1) var(--fp-space-3) var(--fp-space-1) var(--fp-space-4);
+  min-height: 34px;
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-fill-fg);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-sm);
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-tag:hover {
+  background: var(--fp-bg-gray);
+  transform: translateY(-2px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+.fp-tag__remove {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--fp-radius-circle);
+  color: var(--fp-text-muted);
+  transition: background-color var(--fp-duration-fast) var(--fp-ease), color var(--fp-duration-fast) var(--fp-ease);
+}
+.fp-tag__remove:hover { background: var(--fp-danger); color: var(--fp-on-danger); }
+
+/* Chip — selectable */
+.fp-chip {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-2) var(--fp-space-4);
+  min-height: 38px;
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-fill-fg);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-pill);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    border-color var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+/* The pressed chip never fills with ink — that was a button shape that
+   exists nowhere else. Selection wears the accent BORDER, the one
+   sanctioned emphasis, at the full 4px so it reads. */
+.fp-chip[aria-pressed="true"],
+.fp-chip.is-active {
+  background: var(--fp-fill);
+  color: var(--fp-fill-fg);
+  --fp-sub-border-color: var(--fp-accent-border);
+  --fp-sub-border-width-sm: var(--fp-border-width);
+}
+
+/* Avatar */
+.fp-avatar {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  font-size: var(--fp-text-base);
+  font-weight: 800;
+  color: var(--fp-text);
+  background: var(--fp-bg-gray);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-circle);
+  overflow: hidden;
+  user-select: none;
+  transition: transform var(--fp-duration-default) var(--fp-ease), box-shadow var(--fp-duration-default) var(--fp-ease);
+}
+.fp-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.fp-avatar:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-avatar--sm { width: 32px; height: 32px; font-size: var(--fp-text-xs); border-width: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)); }
+.fp-avatar--lg { width: 64px; height: 64px; font-size: var(--fp-text-lg); }
+.fp-avatar--xl { width: 96px; height: 96px; font-size: var(--fp-text-2xl); }
+.fp-avatar--square { border-radius: var(--fp-radius); }
+/* Coloured avatars are FILLED marks: the fill is the outline, so they
+   carry no border — borders belong to quiet sub elements only. */
+.fp-avatar--accent { background: var(--fp-accent-fill); color: var(--fp-on-accent); border: none; }
+.fp-avatar--red { background: var(--fp-red-light); border: none; }
+.fp-avatar--yellow { background: var(--fp-yellow-light); border: none; }
+.fp-avatar--green { background: var(--fp-green-light); border: none; }
+.fp-avatar--purple { background: var(--fp-purple-light); border: none; }
+.fp-avatar--dark { background: var(--fp-ink); color: var(--fp-on-ink); border: none; }
+
+.fp-avatar-group { display: inline-flex; align-items: center; }
+.fp-avatar-group .fp-avatar { margin-left: -12px; }
+.fp-avatar-group .fp-avatar:first-child { margin-left: 0; }
+.fp-avatar-group .fp-avatar:hover { transform: translateY(-4px); z-index: 1; box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-avatar-group__more {
+  margin-left: -12px;
+  background: var(--fp-bg-gray);
+  font-size: var(--fp-text-xs);
+}
+
+/* Icon tile */
+.fp-icon-tile {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  color: var(--fp-text);
+  background: var(--fp-bg-gray);
+  border: none;
+  border-radius: var(--fp-radius);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+  transition: transform var(--fp-duration-default) var(--fp-ease), box-shadow var(--fp-duration-default) var(--fp-ease);
+}
+.fp-icon-tile:hover { transform: translateY(1px); box-shadow: 2px 2px 0 var(--fp-shadow-color-sub); }
+.fp-icon-tile--lg { width: 72px; height: 72px; }
+.fp-icon-tile--sm { width: 40px; height: 40px; border-radius: var(--fp-radius-sm); }
+.fp-icon-tile--accent { background: var(--fp-accent-fill); color: var(--fp-on-accent); }
+.fp-icon-tile--red { background: var(--fp-red-light); }
+.fp-icon-tile--yellow { background: var(--fp-yellow-light); }
+.fp-icon-tile--green { background: var(--fp-green-light); }
+.fp-icon-tile--purple { background: var(--fp-purple-light); }
+.fp-icon-tile--dark { background: var(--fp-ink); color: var(--fp-on-ink); }
+.fp-icon-tile--light { background: var(--fp-tint-info); color: var(--fp-tint-info-fg); }
+
+/* ==========================================================================
+   CARDS — main elements. No border; the hard shadow is the outline.
+   ========================================================================== */
+.fp-card {
+  --fp-elev-h: 5px;
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  --fp-text: var(--fp-text-surface);
+  --fp-text-muted: var(--fp-text-surface-muted);
+  --fp-text-subtle: var(--fp-text-surface-subtle);
+  --fp-text-accent: var(--fp-text-accent-surface);
+  --fp-text-accent-label: var(--fp-text-accent-surface);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  /* The `color` must be stated HERE, not just the variables. `color` is
+     inherited as a RESOLVED value, so re-pointing `--fp-text` on a
+     descendant would not change the text it already inherited from the
+     page. Stating it makes the context real. */
+  color: var(--fp-text);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--fp-surface);
+  border: none;
+  border-radius: var(--fp-radius);
+  box-shadow: var(--fp-elev-h) var(--fp-elev-h) 0 var(--fp-shadow-color-sub);
+  transition:
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    background-color var(--fp-duration-default) var(--fp-ease);
+}
+.fp-card:hover {
+  transform: translateY(calc((var(--fp-elev-h) - 2px)));
+  box-shadow: 2px 2px 0 var(--fp-shadow-color-sub);
+}
+.fp-card--flat { box-shadow: none; }
+.fp-card--flat:hover { transform: none; box-shadow: none; }
+.fp-card--interactive { cursor: pointer; }
+.fp-card--outlined {
+  box-shadow: none;
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+}
+.fp-card--outlined:hover {
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+  transform: translateY(-3px);
+}
+.fp-card--lg { --fp-elev-h: 7px; }
+.fp-card--sm { --fp-elev-h: 3px; }
+
+.fp-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fp-space-4);
+  padding: var(--fp-space-5) var(--fp-space-6);
+  border-bottom: var(--fp-border-width-sm) solid var(--fp-line);
+}
+.fp-card__title { font-size: var(--fp-text-lg); font-weight: 800; }
+.fp-card__subtitle { font-size: var(--fp-text-sm); color: var(--fp-text-muted); }
+.fp-card__body { padding: var(--fp-space-6); flex: 1; }
+.fp-card__body--tight { padding: var(--fp-space-4); }
+.fp-card__footer {
+  /* A sunken surface is a NEUTRAL fill: it is a mid tone in either
+     theme, so the text on it takes the neutral polarity. */
+  --fp-text: var(--fp-text-neutral);
+  --fp-text-muted: var(--fp-text-neutral-muted);
+  --fp-text-subtle: var(--fp-text-neutral-subtle);
+  --fp-text-accent: var(--fp-text-neutral-accent);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  color: var(--fp-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fp-space-4);
+  padding: var(--fp-space-4) var(--fp-space-6);
+  background: var(--fp-surface-sunken);
+  border-top: var(--fp-border-width-sm) solid var(--fp-line);
+}
+.fp-card__media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+  border-radius: var(--fp-radius) var(--fp-radius) 0 0;
+}
+.fp-card__header {
+  border-radius: var(--fp-radius) var(--fp-radius) 0 0;
+}
+.fp-card__footer {
+  border-radius: 0 0 var(--fp-radius) var(--fp-radius);
+}
+
+/* ==========================================================================
+   LIST — items are sub elements.
+   ========================================================================== */
+.fp-list { display: flex; flex-direction: column; gap: var(--fp-space-3); }
+.fp-list__item {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  display: flex;
+  align-items: center;
+  gap: var(--fp-space-4);
+  padding: var(--fp-space-4) var(--fp-space-5);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius);
+  transition:
+    transform var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    background-color var(--fp-duration-default) var(--fp-ease);
+}
+.fp-list__item:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+}
+.fp-list__item--active { background: var(--fp-bg-gray); }
+.fp-list__content { flex: 1; min-width: 0; }
+.fp-list__title { font-weight: 700; }
+.fp-list__meta { font-size: var(--fp-text-sm); color: var(--fp-text-muted); }
+
+/* ==========================================================================
+   TABS
+   ========================================================================== */
+.fp-tabs {
+  display: flex;
+  gap: var(--fp-space-1);
+  padding: var(--fp-space-1);
+  background: var(--fp-surface-sunken);
+  border-radius: var(--fp-radius);
+  overflow-x: auto;
+}
+.fp-tabs--pill { background: transparent; padding: 0; }
+.fp-tab {
+  /* A neutral fill has its own text polarity: it is a mid tone in
+     either theme, so the text on it is chosen for that fill rather than
+     inherited from the surface around it. */
+  --fp-text: var(--fp-text-neutral);
+  --fp-text-muted: var(--fp-text-neutral-muted);
+  --fp-text-accent: var(--fp-text-neutral-accent);
+  color: var(--fp-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-3) var(--fp-space-5);
+  min-height: 44px;
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-text-muted);
+  white-space: nowrap;
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, transparent);
+  border-radius: var(--fp-radius-sm);
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease);
+}
+.fp-tab:hover { color: var(--fp-text); transform: translateY(-2px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+/* The selected tab is still a SUB element: flat at rest, no shadow —
+   selection is marked by the fill and the border, never by elevation. */
+.fp-tab[aria-selected="true"],
+.fp-tab.is-active {
+  background: var(--fp-fill);
+  color: var(--fp-fill-fg);
+  border-color: var(--fp-sub-border-color, var(--fp-line-strong));
+}
+.fp-tabs--pill .fp-tab[aria-selected="true"] { background: var(--fp-ink); color: var(--fp-on-ink); border-color: transparent; box-shadow: none; }
+
+/* Underline tabs */
+.fp-tabs--underline { background: transparent; border-bottom: var(--fp-border-width-sm) solid var(--fp-line); border-radius: 0; padding: 0; gap: var(--fp-space-6); }
+.fp-tabs--underline .fp-tab { border-radius: 0; padding-inline: 0; min-height: 48px; border-color: transparent; border-bottom-width: var(--fp-border-width-sm); }
+.fp-tabs--underline .fp-tab[aria-selected="true"] { background: transparent; box-shadow: none; border-bottom: var(--fp-border-width-sm) solid var(--fp-line-strong); }
+
+/* ==========================================================================
+   ACCORDION
+   ========================================================================== */
+.fp-accordion { display: flex; flex-direction: column; gap: var(--fp-space-3); }
+.fp-accordion__item {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius);
+  overflow: hidden;
+  transition: box-shadow var(--fp-duration-default) var(--fp-ease), transform var(--fp-duration-default) var(--fp-ease);
+}
+/* The open state is declared first, so the hover rule — which has the
+   same specificity — wins while the pointer is over it. The open shadow
+   is the SAME SIZE as the hover shadow: an open item that shrinks its
+   shadow while it rises would be the forbidden combination. */
+.fp-accordion__item[open] { box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-accordion__item:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-accordion__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fp-space-4);
+  width: 100%;
+  padding: var(--fp-space-5) var(--fp-space-6);
+  font-size: var(--fp-text-md);
+  font-weight: 700;
+  text-align: left;
+  color: var(--fp-text);
+  transition: background-color var(--fp-duration-default) var(--fp-ease);
+}
+.fp-accordion__trigger:hover { background: var(--fp-bg-gray); }
+.fp-accordion__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  background: var(--fp-fill);
+  color: var(--fp-text);
+  border: var(--fp-sub-border-width-sm, var(--fp-border-width-sm)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-circle);
+  transition: transform var(--fp-duration-default) var(--fp-ease), background-color var(--fp-duration-default) var(--fp-ease);
+}
+.fp-accordion__item[open] .fp-accordion__icon { transform: rotate(45deg); background: var(--fp-ink); color: var(--fp-on-ink); }
+.fp-accordion__panel {
+  padding: 0 var(--fp-space-6) var(--fp-space-5);
+  color: var(--fp-text-muted);
+  font-size: var(--fp-text-base);
+  line-height: 1.7;
+}
+
+/* ==========================================================================
+   TABLE
+   ========================================================================== */
+.fp-table-wrap {
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  --fp-text: var(--fp-text-surface);
+  --fp-text-muted: var(--fp-text-surface-muted);
+  --fp-text-subtle: var(--fp-text-surface-subtle);
+  --fp-text-accent: var(--fp-text-accent-surface);
+  --fp-text-accent-label: var(--fp-text-accent-surface);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  /* The `color` must be stated HERE, not just the variables. `color` is
+     inherited as a RESOLVED value, so re-pointing `--fp-text` on a
+     descendant would not change the text it already inherited from the
+     page. Stating it makes the context real. */
+  color: var(--fp-text);
+  overflow-x: auto;
+  background: var(--fp-surface);
+  border: none;
+  border-radius: var(--fp-radius);
+  box-shadow: 5px 5px 0 var(--fp-shadow-color-sub);
+}
+.fp-table { width: 100%; font-size: var(--fp-text-sm); }
+.fp-table thead th {
+  /* A neutral fill has its own text polarity: it is a mid tone in
+     either theme, so the text on it is chosen for that fill rather than
+     inherited from the surface around it. */
+  --fp-text: var(--fp-text-neutral);
+  --fp-text-muted: var(--fp-text-neutral-muted);
+  --fp-text-accent: var(--fp-text-neutral-accent);
+  color: var(--fp-text);
+  padding: var(--fp-space-4) var(--fp-space-5);
+  text-align: left;
+  font-size: var(--fp-text-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fp-text-muted);
+  background: var(--fp-surface-sunken);
+  border-bottom: var(--fp-border-width-sm) solid var(--fp-line);
+  white-space: nowrap;
+}
+.fp-table tbody td {
+  padding: var(--fp-space-4) var(--fp-space-5);
+  border-bottom: var(--fp-border-width-sm) solid var(--fp-line);
+  vertical-align: middle;
+}
+.fp-table tbody tr { transition: background-color var(--fp-duration-fast) var(--fp-ease); }
+.fp-table tbody tr:hover { background: var(--fp-bg-gray); }
+.fp-table tbody tr:last-child td { border-bottom: none; }
+.fp-table--striped tbody tr:nth-child(even) { background: var(--fp-bg-gray); }
+.fp-table--striped tbody tr:nth-child(even):hover { background: var(--fp-bg-gray); }
+.fp-table__num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--fp-font-mono); }
+
+/* ==========================================================================
+   PROGRESS · METER
+   ========================================================================== */
+.fp-progress {
+  width: 100%;
+  height: 18px;
+  background: var(--fp-track);
+  /* A meter is a FILLED well: the fill is the outline, so no border. */
+  border: none;
+  border-radius: var(--fp-radius-pill);
+  overflow: hidden;
+}
+.fp-progress__bar {
+  height: 100%;
+  background: var(--fp-ink);
+  border-radius: var(--fp-radius-pill);
+  transition: width var(--fp-duration-slow) var(--fp-ease-out);
+}
+.fp-progress--lg { height: 26px; }
+.fp-progress--sm { height: 12px; }
+.fp-progress__bar--accent { background: var(--fp-accent-fill); }
+.fp-progress__bar--success { background: var(--fp-success); }
+.fp-progress__bar--danger { background: var(--fp-danger); }
+.fp-progress__bar--warning { background: var(--fp-warning); }
+
+.fp-meter { display: flex; flex-direction: column; gap: var(--fp-space-2); }
+.fp-meter__head {
+  /* The meter head sits on whatever the meter sits on, so it follows
+     that context rather than declaring one. */
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+}
+
+/* Circular progress */
+.fp-ring { display: grid; place-items: center; position: relative; }
+.fp-ring svg { transform: rotate(-90deg); }
+.fp-ring__track { stroke: var(--fp-track); }
+.fp-ring__fill { stroke: var(--fp-ink); stroke-linecap: round; transition: stroke-dashoffset var(--fp-duration-slow) var(--fp-ease-out); }
+.fp-ring__label {
+  position: absolute;
+  font-size: var(--fp-text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   ALERT / CALL OUT
+   ========================================================================== */
+.fp-alert {
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  --fp-text: var(--fp-text-surface);
+  --fp-text-muted: var(--fp-text-surface-muted);
+  --fp-text-subtle: var(--fp-text-surface-subtle);
+  --fp-text-accent: var(--fp-text-accent-surface);
+  --fp-text-accent-label: var(--fp-text-accent-surface);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  /* The `color` must be stated HERE, not just the variables. `color` is
+     inherited as a RESOLVED value, so re-pointing `--fp-text` on a
+     descendant would not change the text it already inherited from the
+     page. Stating it makes the context real. */
+  color: var(--fp-text);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fp-space-4);
+  padding: var(--fp-space-5);
+  background: var(--fp-surface);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-left-width: 6px;
+  border-radius: var(--fp-radius);
+  font-size: var(--fp-text-base);
+  transition: box-shadow var(--fp-duration-default) var(--fp-ease), transform var(--fp-duration-default) var(--fp-ease);
+}
+/* Flat at rest; the shadow appears as the alert lifts. */
+.fp-alert:hover { transform: translateY(-3px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-alert__icon { flex: 0 0 auto; display: flex; }
+.fp-alert__content { flex: 1; }
+.fp-alert__title { font-weight: 800; margin-bottom: var(--fp-space-1); }
+.fp-alert--info { background: var(--fp-tint-info); border-color: var(--fp-sub-border-color, var(--fp-accent)); border-left-color: var(--fp-sub-border-color, var(--fp-accent)); color: var(--fp-tint-info-fg); }
+.fp-alert--success { background: var(--fp-tint-success); border-color: var(--fp-sub-border-color, var(--fp-success)); border-left-color: var(--fp-sub-border-color, var(--fp-success)); color: var(--fp-tint-success-fg); }
+.fp-alert--warning { background: var(--fp-tint-warning); border-color: var(--fp-sub-border-color, var(--fp-warning)); border-left-color: var(--fp-sub-border-color, var(--fp-warning)); color: var(--fp-tint-warning-fg); }
+.fp-alert--danger { background: var(--fp-tint-danger); border-color: var(--fp-sub-border-color, var(--fp-danger)); border-left-color: var(--fp-sub-border-color, var(--fp-danger)); color: var(--fp-tint-danger-fg); }
+
+/* ==========================================================================
+   STAT
+   ========================================================================== */
+.fp-stat {
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  /* Inside a surface the text belongs to the SURFACE, not to the page.
+     Re-pointing the tokens here means every child inherits the right
+     polarity without knowing anything about themes. */
+  --fp-text: var(--fp-text-surface);
+  --fp-text-muted: var(--fp-text-surface-muted);
+  --fp-text-subtle: var(--fp-text-surface-subtle);
+  --fp-text-accent: var(--fp-text-accent-surface);
+  --fp-text-accent-label: var(--fp-text-accent-surface);
+  --fp-text-danger: var(--fp-text-danger-surface);
+  --fp-text-success: var(--fp-text-success-surface);
+  --fp-text-warning: var(--fp-text-warning-surface);
+  /* The `color` must be stated HERE, not just the variables. `color` is
+     inherited as a RESOLVED value, so re-pointing `--fp-text` on a
+     descendant would not change the text it already inherited from the
+     page. Stating it makes the context real. */
+  color: var(--fp-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--fp-space-2);
+  padding: var(--fp-space-6);
+  background: var(--fp-surface);
+  border: none;
+  border-radius: var(--fp-radius);
+  box-shadow: 5px 5px 0 var(--fp-shadow-color-sub);
+  transition: transform var(--fp-duration-default) var(--fp-ease), box-shadow var(--fp-duration-default) var(--fp-ease);
+}
+.fp-stat:hover { transform: translateY(3px); box-shadow: 2px 2px 0 var(--fp-shadow-color-sub); }
+.fp-stat__label {
+  font-size: var(--fp-text-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fp-text-muted);
+}
+.fp-stat__value { font-size: var(--fp-text-3xl); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.fp-stat__delta { display: inline-flex; align-items: center; gap: var(--fp-space-1); font-size: var(--fp-text-sm); font-weight: 700; }
+.fp-stat__delta--up { color: var(--fp-text-success); }
+.fp-stat__delta--down { color: var(--fp-text-danger); }
+
+/* ==========================================================================
+   BREADCRUMB
+   ========================================================================== */
+.fp-breadcrumb { display: flex; align-items: center; gap: var(--fp-space-2); flex-wrap: wrap; font-size: var(--fp-text-sm); }
+.fp-breadcrumb__item { color: var(--fp-text-muted); }
+.fp-breadcrumb__item:hover { color: var(--fp-text-accent); }
+.fp-breadcrumb__item:last-child { color: var(--fp-text); font-weight: 700; }
+.fp-breadcrumb__sep { color: var(--fp-text-subtle); display: flex; }
+
+/* ==========================================================================
+   PAGINATION
+   ========================================================================== */
+.fp-pagination { display: flex; align-items: center; gap: var(--fp-space-2); flex-wrap: wrap; }
+.fp-pagination__item {
+  /* A widget that sits ON a surface: its own fill, its own text
+     polarity. The fill inverts between the themes, so its text does
+     too. */
+  --fp-text: var(--fp-text-fill);
+  --fp-text-muted: var(--fp-text-fill-muted);
+  --fp-text-subtle: var(--fp-text-fill-muted);
+  --fp-text-accent: var(--fp-text-fill-accent);
+  --fp-text-accent-label: var(--fp-text-fill-accent);
+  --fp-text-danger: var(--fp-text-fill-danger);
+  --fp-text-success: var(--fp-text-fill-success);
+  --fp-text-warning: var(--fp-text-fill-warning);
+  color: var(--fp-text);
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 var(--fp-space-2);
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-fill-fg);
+  background: var(--fp-fill);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-xs);
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease);
+}
+.fp-pagination__item:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+.fp-pagination__item.is-active {
+  background: var(--fp-ink);
+  color: var(--fp-on-ink);
+  border-color: transparent;
+  box-shadow: none;
+}
+.fp-pagination__item.is-disabled { opacity: 0.4; pointer-events: none; }
+.fp-pagination__ellipsis { color: var(--fp-text-subtle); padding: 0 var(--fp-space-1); }
+
+/* ==========================================================================
+   TOGGLE / SEGMENTED CONTROL
+   ========================================================================== */
+.fp-segment {
+  display: inline-flex;
+  padding: var(--fp-space-1);
+  gap: var(--fp-space-1);
+  background: var(--fp-surface-sunken);
+  border-radius: var(--fp-radius);
+}
+.fp-segment__item {
+  /* A neutral fill has its own text polarity: it is a mid tone in
+     either theme, so the text on it is chosen for that fill rather than
+     inherited from the surface around it. */
+  --fp-text: var(--fp-text-neutral);
+  --fp-text-muted: var(--fp-text-neutral-muted);
+  --fp-text-accent: var(--fp-text-neutral-accent);
+  color: var(--fp-text);
+  padding: var(--fp-space-2) var(--fp-space-5);
+  min-height: 40px;
+  font-size: var(--fp-text-sm);
+  font-weight: 700;
+  color: var(--fp-text-muted);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, transparent);
+  border-radius: var(--fp-radius-sm);
+  transition:
+    background-color var(--fp-duration-default) var(--fp-ease),
+    color var(--fp-duration-default) var(--fp-ease),
+    box-shadow var(--fp-duration-default) var(--fp-ease),
+    transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-segment__item:hover { color: var(--fp-text); transform: translateY(-2px); box-shadow: 3px 3px 0 var(--fp-shadow-color-sub); }
+/* The active segment is still a SUB element: flat at rest, no shadow —
+   selection is marked by the fill and the border, never by elevation. */
+.fp-segment__item[aria-pressed="true"], .fp-segment__item.is-active {
+  background: var(--fp-fill);
+  color: var(--fp-fill-fg);
+  border-color: var(--fp-sub-border-color, var(--fp-line-strong));
+}
+
+/* ==========================================================================
+   TOOLTIP
+   ========================================================================== */
+.fp-tooltip { position: relative; display: inline-flex; }
+.fp-tooltip__content {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  padding: var(--fp-space-2) var(--fp-space-4);
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fp-text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--fp-on-ink);
+  background: var(--fp-ink);
+  border-radius: var(--fp-radius-xs);
+  box-shadow: 3px 3px 0 var(--fp-shadow-color-sub);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fp-duration-fast) var(--fp-ease), transform var(--fp-duration-fast) var(--fp-ease);
+  z-index: var(--fp-z-tooltip);
+}
+.fp-tooltip:hover .fp-tooltip__content,
+.fp-tooltip:focus-within .fp-tooltip__content {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.fp-tooltip__content--bottom { bottom: auto; top: calc(100% + 10px); }
+.fp-tooltip__content--right { bottom: auto; top: 50%; left: calc(100% + 10px); transform: translate(4px, -50%); }
+.fp-tooltip:hover .fp-timeout__content--right { transform: translate(0, -50%); }
+
+/* ==========================================================================
+   TIMELINE
+   ========================================================================== */
+.fp-timeline { display: flex; flex-direction: column; }
+.fp-timeline__item {
+  position: relative;
+  display: flex;
+  gap: var(--fp-space-5);
+  padding-bottom: var(--fp-space-8);
+}
+.fp-timeline__item:last-child { padding-bottom: 0; }
+.fp-timeline__item::before {
+  content: "";
+  position: absolute;
+  left: 19px;
+  top: 44px;
+  bottom: 0;
+  width: var(--fp-border-width-sm);
+  background: var(--fp-line);
+}
+.fp-timeline__item:last-child::before { display: none; }
+.fp-timeline__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  background: var(--fp-fill);
+  color: var(--fp-text);
+  border: var(--fp-sub-border-width, var(--fp-border-width)) solid var(--fp-sub-border-color, var(--fp-line-strong));
+  border-radius: var(--fp-radius-circle);
+  transition: box-shadow var(--fp-duration-default) var(--fp-ease), transform var(--fp-duration-default) var(--fp-ease);
+}
+.fp-timeline__item:hover .fp-timeline__dot {
+  transform: translateY(-2px);
+  box-shadow: 2px 2px 0 var(--fp-shadow-color-sub);
+}
+.fp-timeline__content { flex: 1; padding-top: var(--fp-space-1); }
+.fp-timeline__time { font-size: var(--fp-text-xs); font-weight: 700; color: var(--fp-text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ==========================================================================
+   CODE / KEY VALUE / DESCRIPTION LIST
+   ========================================================================== */
+.fp-code {
+  /* Inline code wears the same shape as the highlight: a square block
+     of neutral grey behind mono words — no border, no radius. */
+  display: inline;
+  padding: 0.05em 0.35em;
+  font-family: var(--fp-font-mono);
+  font-size: 0.9em;
+  color: var(--fp-text);
+  background: var(--fp-bg-gray);
+  border: none;
+  border-radius: 0;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.fp-code-block {
+  --fp-text: var(--fp-code-fg);
+  padding: var(--fp-space-5);
+  font-family: var(--fp-font-mono);
+  font-size: var(--fp-text-sm);
+  line-height: 1.7;
+  color: var(--fp-code-fg);
+  background: var(--fp-code-bg);
+  border: none;
+  border-radius: var(--fp-radius);
+  overflow-x: auto;
+  box-shadow: 5px 5px 0 var(--fp-shadow-color-sub);
+}
+.fp-code-block code { color: inherit; background: none; padding: 0; }
+
+.fp-kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--fp-space-3) var(--fp-space-6); font-size: var(--fp-text-sm); }
+.fp-kv dt { font-weight: 700; color: var(--fp-text-muted); }
+.fp-kv dd { color: var(--fp-text); }
+
+.fp-desc { display: flex; flex-direction: column; gap: var(--fp-space-6); }
+.fp-desc__item { display: flex; flex-direction: column; gap: var(--fp-space-1); }
+.fp-desc__label { font-size: var(--fp-text-xs); font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--fp-text-muted); }
+.fp-desc__value { font-size: var(--fp-text-base); }

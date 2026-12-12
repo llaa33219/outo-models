@@ -1,50 +1,68 @@
 {% extends "base.html" %}
 {% block title %}Create a new repository &mdash; outo-models{% endblock %}
 {% block content %}
-  <p class="breadcrumbs"><a href="/{{ current_user.username }}">{{ current_user.username }}</a> &rarr; New</p>
-  <h1>Create a new repository</h1>
-  <p class="muted">Pick a kind, name it, choose visibility, add an optional description, and pick an accent color.</p>
+  <div class="page-stack fp-stack">
+    <p class="fp-breadcrumb"><a class="fp-breadcrumb__item" href="/{{ current_user.username }}">{{ current_user.username }}</a><span class="fp-breadcrumb__sep" aria-hidden="true">&rarr;</span><span class="fp-breadcrumb__item">New</span></p>
+    <h1 class="fp-text-2xl">Create a new repository</h1>
+    <p class="fp-text-muted">Pick a kind, name it, choose visibility, add an optional description, and pick an accent color.</p>
 
-  {% if error %}<div class="errors">{{ error }}</div>{% endif %}
+    {% if error %}<div class="fp-alert fp-alert--danger" role="alert"><div class="fp-alert__content">{{ error }}</div></div>{% endif %}
 
-  <form method="post" action="/new" class="form-card">
-    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <form method="post" action="/new" class="repo-form fp-card">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="fp-card__body fp-stack">
+        <div class="fp-field">
+          <label class="fp-field__label" for="kind-select">Kind</label>
+          <select class="fp-select" id="kind-select" name="kind" required>
+            <option value="model" {% if form_kind == 'model' %}selected{% endif %}>Model</option>
+            <option value="dataset" {% if form_kind == 'dataset' %}selected{% endif %}>Dataset</option>
+            <option value="space" {% if form_kind == 'space' %}selected{% endif %}>Space</option>
+          </select>
+          <p class="fp-field__hint">Models store weights + a model card. Datasets store data + README. Spaces host interactive apps.</p>
+        </div>
 
-    <label for="kind-select">Kind</label>
-    <select id="kind-select" name="kind" required>
-      <option value="model" {% if form_kind == 'model' %}selected{% endif %}>Model</option>
-      <option value="dataset" {% if form_kind == 'dataset' %}selected{% endif %}>Dataset</option>
-      <option value="space" {% if form_kind == 'space' %}selected{% endif %}>Space</option>
-    </select>
-    <p class="help">Models store weights + a model card. Datasets store data + README. Spaces host interactive apps.</p>
+        <div class="fp-field">
+          <label class="fp-field__label" for="name-input">Name</label>
+          <input class="fp-input" id="name-input" type="text" name="name" required minlength="1" maxlength="63"
+                 pattern="[a-z0-9][a-z0-9._-]{0,62}"
+                 value="{{ form_name or '' }}">
+          <p class="fp-field__hint">Lowercase letters, digits, dot, underscore, or hyphen. 1&ndash;63 characters.</p>
+        </div>
 
-    <label for="name-input">Name</label>
-    <input id="name-input" type="text" name="name" required minlength="1" maxlength="63"
-           pattern="[a-z0-9][a-z0-9._-]{0,62}"
-           value="{{ form_name or '' }}">
-    <p class="help">Lowercase letters, digits, dot, underscore, or hyphen. 1&ndash;63 characters.</p>
+        <div class="fp-field">
+          <label class="fp-field__label" for="visibility-select">Visibility</label>
+          <select class="fp-select" id="visibility-select" name="visibility" required>
+            <option value="private" {% if form_visibility == 'private' %}selected{% endif %}>Private (only you)</option>
+            <option value="public" {% if form_visibility == 'public' %}selected{% endif %}>Public (everyone)</option>
+          </select>
+        </div>
 
-    <label for="visibility-select">Visibility</label>
-    <select id="visibility-select" name="visibility" required>
-      <option value="private" {% if form_visibility == 'private' %}selected{% endif %}>Private (only you)</option>
-      <option value="public" {% if form_visibility == 'public' %}selected{% endif %}>Public (everyone)</option>
-    </select>
+        <div class="fp-field">
+          <label class="fp-field__label" for="description-input">Description (optional)</label>
+          <textarea class="fp-textarea" id="description-input" name="description" rows="3" maxlength="500">{{ form_description or '' }}</textarea>
+        </div>
 
-    <label for="description-input">Description (optional)</label>
-    <textarea id="description-input" name="description" rows="3" maxlength="500">{{ form_description or '' }}</textarea>
+        <div class="fp-field">
+          <label class="fp-field__label" for="color-select">Accent color (optional)</label>
+          <select class="fp-select" id="color-select" name="color">
+            {% for entry in color_palette %}
+              <option value="{{ entry.value }}"
+                      {% if (form_color or '') == entry.value %}selected{% endif %}
+                      {% if entry.hex %}style="background-color: {{ entry.hex }}"{% endif %}>
+                {{ entry.label }}{% if entry.hex %} ({{ entry.hex }}){% endif %}
+              </option>
+            {% endfor %}
+          </select>
+          <p class="fp-field__hint">Soft tint shown on catalog cards and the repo header. Pick <em>None</em> for no tint.</p>
+        </div>
 
-    <label for="color-select">Accent color (optional)</label>
-    <select id="color-select" name="color">
-      {% for entry in color_palette %}
-        <option value="{{ entry.value }}"
-                {% if (form_color or '') == entry.value %}selected{% endif %}
-                {% if entry.hex %}style="background-color: {{ entry.hex }}"{% endif %}>
-          {{ entry.label }}{% if entry.hex %} ({{ entry.hex }}){% endif %}
-        </option>
-      {% endfor %}
-    </select>
-    <p class="help">Soft tint shown on catalog cards and the repo header. Pick <em>None</em> for no tint.</p>
+        <div class="fp-btn-group"><button type="submit" class="fp-btn fp-btn--primary">Create</button></div>
+      </div>
+    </form>
+  </div>
 
-    <p style="margin-top:16px"><button type="submit" class="primary">Create</button></p>
-  </form>
+  <style>
+    /* New-repo page — stacked header above a single-column form. */
+    .repo-form { max-width: 640px; }
+  </style>
 {% endblock %}

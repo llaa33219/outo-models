@@ -510,39 +510,44 @@ The web UI lives at
 [src/outo_models/server/routers/ui.py](../src/outo_models/server/routers/ui.py)
 plus the Jinja templates under
 [src/outo_models/server/templates](../src/outo_models/server/templates).
-It follows the **BLP Minimal Tile** design language documented in
-[`../디자인.md`](../디자인.md) (English summary below; the spec is the
-source of truth for tokens, transitions, and hover behaviour). A single
-navbar carries the brand, the `Models` / `Datasets` / `Spaces` catalogs,
-and either `Log in` / `Sign up` (anonymous) or a profile chip + `New`
-button + `Log out` link (authenticated). All pages share one base layout
-and one shared context (`current_user`, `active_nav`), so the navbar
-state stays coherent across the home page, profile pages, repo pages,
+It is built on the **FlatPlanet** design system: five upstream stylesheets
+vendored verbatim, a small shell stylesheet (`app.css`) and an OS-driven
+theme script. [design.md](design.md) is the reference. A single navbar
+carries the brand, the `Models` / `Datasets` / `Spaces` catalogs, and either
+`Log in` / `Sign up` (anonymous) or a profile chip + `New` button (with
+`Log out` inside the chip's dropdown) (authenticated). All pages share one
+base layout and one shared context (`current_user`, `active_nav`), so the
+navbar state stays coherent across the home page, profile pages, repo pages,
 and forms.
 
-### Design language (BLP Minimal Tile)
+### Design system (FlatPlanet)
 
-The chrome follows the spec verbatim:
+The shell and every page template use FlatPlanet primitives — `fp-card`,
+`fp-badge`, `fp-btn`, `fp-tabs`, `fp-field`, `fp-alert`, … — with the
+project's own hook classes in front of them. The rules that matter here:
 
-- **Tiles are always square** (`border-radius: 0`, `2px` borders).
-  Cards, the content area, the navbar wrapper, the profile card, the
-  logout confirmation tile, and the footer are all square tiles.
-- **Form controls are capsules** (buttons, inputs, selects, textareas)
-  with `1px` borders and the spec's `--t-base` (200 ms) transition.
-- **No gradients** in UI chrome. **No soft / blurred shadows.** Hard
-  offset shadows are reserved for the optional §5.5 lift pattern (not
-  used in the current pages).
-- **Filled elements (primary, danger, selected tabs)** hover darker,
-  never invert colour. **Empty elements** (nav links, chips, default
-  buttons) hover with `--color-main` border only; their focus state
-  *also* shifts the background to `--blp-light-dark-blue` (§3.4
-  requirement).
-- **Pretendard** is the primary font (loaded from `cdn.jsdelivr.net`
-  per spec §4.1). The CSP allows `font-src https://cdn.jsdelivr.net`
-  and the `font-display: swap` + `system-ui` fallback keeps text
-  readable on offline / LAN installs.
-- All chrome colours come from the BLP palette (see spec §3.1 and
-  Appendix A for the canonical token names).
+- **One corner radius**, capped at 36px (`--fp-radius`); the only square
+  corners are upstream's emphasis marks (see
+  [design.md](design.md#the-five-rules)).
+- **Zero gradients**, and **hard shadows only** — equal positive offsets,
+  zero blur, colour `--fp-shadow-color-sub`.
+- **Three durations** (`--fp-duration-fast` / `-default` / `-slow`, eased
+  with `--fp-ease`).
+- **BLP palette colours through semantic `--fp-*` tokens**; no raw hex in
+  project CSS.
+- **Dark mode** is a `[data-theme="dark"]` token override in `tokens.css`.
+  A blocking `/static/theme.js` in `<head>` mirrors `prefers-color-scheme`
+  into that attribute, initially and on change; there is no theme toggle.
+- **Pretendard** is the primary font (`@font-face` in `app.css`, served from
+  `cdn.jsdelivr.net`). The CSP allows `font-src https://cdn.jsdelivr.net`,
+  and the `font-display: swap` + system font fallback keeps text readable on
+  offline / LAN installs.
+- Static assets are served by two routes in `ui.py`:
+  `GET /static/{filename}` (`.js`, `.svg`, `.css` from the packaged
+  `outo_models.assets/static` directory) and
+  `GET /static/flatplanet/{filename}` (`.css` only, the vendored
+   stylesheets). Both 404 on traversal or on anything not packaged, and send
+   `Cache-Control: public, max-age=3600`.
 
 ### Routes
 
@@ -550,12 +555,12 @@ The chrome follows the spec verbatim:
 | --- | --- | --- | --- |
 | `/` | GET | open | Public repos catalog |
 | `/models`, `/datasets`, `/spaces` | GET | open | Public repos filtered by `Repo.kind` |
-| `/{username}` | GET | open; 404 on missing | Profile page (avatar + joined date + repos grouped by kind). The `<username>/<username>` repo (any kind), if present and visible to the viewer, renders its `README.md` as a tile above the repos section. |
+| `/{username}` | GET | open; 404 on missing | Profile page (avatar + joined date + repos grouped by kind). The `<username>/<username>` repo (any kind), if present and visible to the viewer, renders its `README.md` as a flat card above the repos section. |
 | `/{owner}/{name}` | GET | open for public; owner/admin for private | Repo overview, clone command, recent revisions |
 | `/new` | GET | login required | Repo-creation form |
 | `/new` | POST | login required + CSRF | Creates model/dataset/space, redirects to the repo page |
 | `/login`, `/signup` | GET / POST | open | Auth forms (POST CSRF-protected) |
-| `/logout` | GET | login required | Sign-out confirmation tile (Cancel / Sign out buttons) |
+| `/logout` | GET | login required | Sign-out confirmation card (Cancel / Sign out buttons) |
 | `/logout` | POST | login required + CSRF | Clears the session cookie, 303 redirect to `/` |
 | `/admin` | GET | admin role | Admin dashboard, renders the signups tab by default |
 | `/admin/{tab}` | GET | admin role | One admin tab: `signups`, `users`, `audit`. Unknown tab → `404 {"error":"not_found"}` |
@@ -589,8 +594,9 @@ appropriate value; the repo detail page passes the kind derived from
 `Repo.kind`; profile and form pages pass `None`.
 
 Auth controls live on the LEFT of the navbar (not the HF-default
-right): anonymous → `Log in` / `Sign up` capsules; authenticated →
-`New` (primary), profile chip, `Log out` capsule. Anonymous
+right): anonymous → `Log in` / `Sign up` sub buttons; authenticated →
+`New` (accent border, not a fill), and a profile chip that opens a
+native `<details>` dropdown with `Log out` as its last item. Anonymous
 visitors never see `Log out` and `GET /logout` redirects them to
 `/login?next=/logout` so the cookie-clear endpoint cannot be probed
 by a logged-out client.

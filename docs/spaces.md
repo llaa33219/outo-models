@@ -142,26 +142,27 @@ The Runtime tab carries:
 
 1. A **full-viewport run iframe** of the path-relative
    `/spaces/{owner}/{name}/run/` — the Space gets the whole panel, not a
-   sidebar tile. The old right-sidebar runtime tile is gone from this tab.
+   sidebar tile. The old right-sidebar runtime card is gone from this tab.
 2. A **big Start / Stop button** (owner-only, and only when
    `settings.spaces_runtime_enabled` is `True`).
 3. A **large error panel** that takes over the run area when the state is
    `failed`, or when a form failure redirected back (see the query
    parameters below).
-4. On the *other* tabs (card, files, community) a **compact status tile**
-   stays in the sidebar, in the same BLP Minimal Tile chrome as the other
-   info / downloads / collections / owner tiles (square 2px border, 0
-   radius, instant border hover).
+4. On the *other* tabs (card, files, community) a **compact status card**
+   stays in the sidebar, in the same FlatPlanet chrome as the other info /
+   downloads / collections / owner cards: an `fp-card` like every other
+   surface ([design.md](design.md)).
 
-The compact status tile still shows a state chip, the SDK label
+The compact status card still shows a state chip, the SDK label
 (`sdk: <value>`), and the `RuntimeStatus.message` from
-[`runtime_status(...)`](../src/outo_models/spaces/runtime.py):
+[`runtime_status(...)`](../src/outo_models/spaces/runtime.py). The chip is
+an `fp-badge` that carries the state as text plus a `fp-badge--dot` dot, so
+the status never relies on colour alone:
 
-- `stopped`  → paper-blue-2 background, muted text
-- `building` → paper-blue background, sky border
-- `running`  → paper-green background, green border, deep-dark text
-- `failed`   → soft-red border, deep-red text
-- `disabled` → muted, inactive border
+- `running`  → `success` badge
+- `building` → `warning` badge
+- `failed`   → `danger` badge
+- `stopped`, `disabled` → `neutral` badge
 
 When the runtime is **disabled**, the page surfaces an
 `OUTO_SPACES_RUNTIME_ENABLED=true` admin hint instead of any buttons — the

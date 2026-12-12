@@ -193,9 +193,10 @@ class TestNavbarContext:
         # Login / sign-up entry points must be present.
         assert 'href="/login"' in body
         assert 'href="/signup"' in body
-        # No profile chip for anonymous — the CSS class name appears in the
-        # embedded stylesheet too, so we anchor the check on the actual <a>.
-        assert 'class="profile-chip"' not in body
+        # No profile chip for anonymous. The shell stylesheet is a static
+        # asset (not embedded), so the bare class name only appears on the
+        # <summary> itself.
+        assert "profile-chip" not in body
         # Kind links exist regardless of auth state.
         assert 'href="/models"' in body
         assert 'href="/datasets"' in body
@@ -215,13 +216,19 @@ class TestNavbarContext:
         body = response.text
         assert "profile-chip" in body
         assert 'href="/alice"' in body
-        # Username shown in the chip — just the initial "A" rendered as the avatar.
-        assert 'class="avatar"' in body
-        # Login / sign-up get replaced by the chip + New button when authed.
-        assert 'class="new-btn"' in body
-        assert 'href="/new"' in body
-        # The "<username>" appears inside the chip's username span.
-        match = re.search(r"profile-chip[^>]*>.*?alice.*?</a>", body, flags=re.DOTALL)
+        # Username shown in the chip — just the initial "A" rendered as
+        # the FlatPlanet avatar inside the <summary>.
+        match = re.search(r'class="fp-avatar fp-avatar--sm">A</span>', body)
+        assert match is not None
+        # Login / sign-up get replaced by the chip + New button when authed
+        # (a FlatPlanet sub button with the accent border).
+        assert (
+            '<a href="/new" class="fp-btn fp-btn--sub fp-btn--sub--accent fp-btn--sm">New</a>'
+            in body
+        )
+        # The "<username>" appears inside the chip's username span — the
+        # chip is the dropdown's <summary>, so anchor the match there.
+        match = re.search(r"profile-chip[^>]*>.*?alice.*?</summary>", body, flags=re.DOTALL)
         assert match is not None
 
 
@@ -349,10 +356,10 @@ class TestKindCatalogPages:
         response = client.get("/models")
         body = response.text
         # The Models navbar link is marked active.
-        assert 'href="/models" class="nav-link active"' in body
+        assert 'href="/models" class="fp-navbar__link is-active"' in body
         # Datasets / Spaces navbar links are NOT marked active.
-        assert 'href="/datasets" class="nav-link active"' not in body
-        assert 'href="/spaces" class="nav-link active"' not in body
+        assert 'href="/datasets" class="fp-navbar__link is-active"' not in body
+        assert 'href="/spaces" class="fp-navbar__link is-active"' not in body
 
 
 class TestProfilePage:
@@ -395,7 +402,7 @@ class TestProfilePage:
         # Private repos are filtered from the catalog card grid; the
         # recent-activity tile does surface the owner's creations, so
         # anchor the check on the catalog grid section only.
-        cards_grid = body.split('<section class="profile-repos"', 1)[1]
+        cards_grid = body.split('<section class="profile-repos fp-card"', 1)[1]
         assert "alice/gamma" not in cards_grid
         # Tab labels.
         for label in ("Models", "Datasets", "Spaces"):
@@ -640,7 +647,7 @@ class TestNewRepoPage:
         assert second.status_code == 200
         body = second.text
         # Conflict surfaces in the in-page error block.
-        assert "errors" in body
+        assert '<div class="fp-alert fp-alert--danger" role="alert">' in body
         assert "already exists" in body
         # Field values are preserved on re-render.
         assert 'value="clash"' in body
@@ -668,7 +675,7 @@ class TestNewRepoPage:
             follow_redirects=False,
         )
         assert response.status_code == 200
-        assert "errors" in response.text
+        assert 'class="fp-alert fp-alert--danger"' in response.text
 
     async def test_new_post_bad_kind_rerenders_with_error(
         self, app: tuple[TestClient, FastAPI, object], seed_approved_user
@@ -725,7 +732,7 @@ class TestLogout:
         assert response.status_code == 200
         # The link itself, plus its left-of-spacer position so it sits
         # alongside the profile chip per the product spec.
-        nav = response.text.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = response.text.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         assert 'href="/logout"' in nav
         assert ">Log out<" in nav
         spacer = nav.find("nav-spacer")
@@ -757,7 +764,7 @@ class TestLogout:
         assert response.status_code == 200
         body = response.text
         assert "Sign out of alice?" in body
-        assert "logout-tile" in body
+        assert '<section class="logout-card fp-card">' in body
         # CSRF hidden field present and matching the cookie.
         cookie_token = response.cookies.get("_csrf") or client.cookies.get("_csrf")
         assert cookie_token
@@ -823,85 +830,123 @@ class TestLogout:
         # Anonymous navbar comes back.
         assert 'href="/login"' in body
         assert 'href="/signup"' in body
-        assert 'class="profile-chip"' not in body
+        assert "profile-chip" not in body
         assert "Log out" not in body
 
 
-class TestBlpDesignChrome:
-    """The base layout applies the BLP Minimal Tile design language:
-    Pretendard font family, square tiles, capsule form controls.
+class TestFlatPlanetChrome:
+    """The base layout is the FlatPlanet shell: the five vendored
+    stylesheets in upstream order, then the shell glue stylesheet; a
+    blocking theme script; the `fp-navbar` / `fp-footer` chrome; and no
+    legacy BLP tile tokens, gradients or inline scripts.
     """
 
-    async def test_body_uses_pretendard_font_stack(
+    STYLESHEETS: tuple[str, ...] = (
+        "/static/flatplanet/tokens.css",
+        "/static/flatplanet/base.css",
+        "/static/flatplanet/elevation.css",
+        "/static/flatplanet/components.css",
+        "/static/flatplanet/components-2.css",
+        "/static/app.css",
+    )
+
+    def _head(self, body: str) -> str:
+        return body.split("<head>", 1)[1].split("</head>", 1)[0]
+
+    def _link_positions(self, head: str) -> list[int]:
+        return [head.find(f'<link rel="stylesheet" href="{href}">') for href in self.STYLESHEETS]
+
+    async def test_stylesheets_load_in_upstream_order(
+        self, app: tuple[TestClient, FastAPI, object]
+    ) -> None:
+        client, _, _ = app
+        response = client.get("/")
+        assert response.status_code == 200
+        positions = self._link_positions(self._head(response.text))
+        # Every stylesheet is linked exactly once...
+        assert -1 not in positions, positions
+        for href in self.STYLESHEETS:
+            assert response.text.count(f'href="{href}"') == 1, href
+        # ...and in order: the five FlatPlanet sheets first, then app.css
+        # (the glue must win the cascade over the primitives it adapts).
+        assert positions == sorted(positions), positions
+
+    async def test_html_defaults_to_light_theme_with_theme_script(
+        self, app: tuple[TestClient, FastAPI, object]
+    ) -> None:
+        client, _, _ = app
+        response = client.get("/")
+        body = response.text
+        # `<html>` carries a light default; the blocking script in <head>
+        # mirrors the OS scheme onto `data-theme` before first paint.
+        assert '<html lang="en" data-theme="light">' in body
+        assert '<script src="/static/theme.js"></script>' in body
+        head = self._head(body)
+        # Blocking (no `defer` / `async`) so the first paint is themed.
+        assert '<script src="/static/theme.js" defer>' not in body
+        assert '<script src="/static/theme.js" async>' not in body
+        # The theme script runs before any stylesheet is parsed.
+        assert head.find('<script src="/static/theme.js"></script>') < self._link_positions(head)[0]
+
+    async def test_shell_uses_flatplanet_navbar_and_footer(
         self, app: tuple[TestClient, FastAPI, object]
     ) -> None:
         client, _, _ = app
         response = client.get("/")
         assert response.status_code == 200
         body = response.text
-        # Pretendard is the primary family; system-ui is the offline fallback.
-        assert "'Pretendard', system-ui" in body
-        # CDN origin referenced in @font-face.
-        assert "cdn.jsdelivr.net" in body
+        assert '<nav class="fp-navbar navbar" aria-label="Primary">' in body
+        assert 'class="fp-navbar__brand"' in body
+        assert 'class="fp-navbar__links"' in body
+        assert '<footer class="fp-footer site-footer">' in body
+        # The sticky shell wrapper the glue stylesheet lays out.
+        assert '<div class="page-shell">' in body
+        assert '<div class="fp-container page-inner">' in body
 
-    async def test_card_styles_use_square_corners(
-        self, app: tuple[TestClient, FastAPI, object]
-    ) -> None:
+    async def test_no_gradients_in_page(self, app: tuple[TestClient, FastAPI, object]) -> None:
         client, _, _ = app
         response = client.get("/")
+        assert response.status_code == 200
         body = response.text
-        # Tile primitive explicitly sets border-radius: 0 on tiles.
-        assert ".card" in body
-        assert "border-radius: 0" in body
-
-    async def test_buttons_are_capsule_radius(
-        self, app: tuple[TestClient, FastAPI, object]
-    ) -> None:
-        client, _, _ = app
-        response = client.get("/")
-        body = response.text
-        # Buttons use the pill radius token (or the literal 999px).
-        assert "var(--radius-pill)" in body or "999px" in body
-
-    async def test_no_ui_chrome_gradients(self, app: tuple[TestClient, FastAPI, object]) -> None:
-        client, _, _ = app
-        response = client.get("/")
-        body = response.text
-        # Spec §6.1 forbids gradients in UI chrome. The PNG avatar
-        # pseudo-gradient in the previous design is gone.
+        # FlatPlanet rule 2: zero gradients. Asserted on the whole page.
         assert "linear-gradient" not in body
         assert "radial-gradient" not in body
 
-    async def test_textarea_has_square_border_radius(
-        self, app: tuple[TestClient, FastAPI, object]
-    ) -> None:
+    async def test_no_inline_scripts(self, app: tuple[TestClient, FastAPI, object]) -> None:
         client, _, _ = app
         response = client.get("/")
+        assert response.status_code == 200
         body = response.text
-        # The combined input/select/textarea rule uses capsule radius;
-        # the standalone `textarea { ... }` block below it overrides
-        # with border-radius: 0 (디자인.md §2.1 — textareas break the
-        # capsule pattern at large sizes).
-        overrides = re.findall(r"textarea\s*\{([^}]*)\}", body)
-        assert overrides, "expected a textarea CSS block"
-        override = overrides[-1]
-        assert "border-radius: 0" in override
-        assert "var(--radius-pill)" not in override
-        assert "999px" not in override
+        # CSP is `script-src 'self'`: every <script> is a same-origin src,
+        # and no element carries an inline `on*` handler.
+        assert "<script>" not in body
+        for tag in re.findall(r"<script\b[^>]*>", body):
+            assert ' src="/static/' in tag, tag
+        assert not re.search(r"\son[a-z]+\s*=", body)
+        assert '<script src="/static/clipboard.js" defer></script>' in body
+        assert '<script src="/static/posts.js" defer></script>' in body
 
-    async def test_page_shell_uses_tile_grid_with_4px_gaps(
-        self, app: tuple[TestClient, FastAPI, object]
-    ) -> None:
+    async def test_legacy_tokens_are_gone(self, app: tuple[TestClient, FastAPI, object]) -> None:
         client, _, _ = app
         response = client.get("/")
+        assert response.status_code == 200
         body = response.text
-        assert ".page-tile-grid" in body
-        assert "display: grid" in body
-        assert "--gap-tile:             4px" in body
-        assert ".page-grid {" not in body
-        shell_block = body.split(".page-tile-grid {", 1)[1].split("}", 1)[0]
-        assert "padding:" not in shell_block or "0" in shell_block
-        assert "margin:" not in shell_block or "0" in shell_block
+        # The old BLP tile tokens lived in the base layout's inline <style>
+        # block; the shell and every page now take their tokens from the
+        # vendored stylesheet, so no rendered page — page-local <style>
+        # blocks included — may name a legacy token any more...
+        for legacy in ("--tile-bg", "--gap-tile", "--radius-pill", "--color-main"):
+            assert legacy not in body, legacy
+        # ...and from the base layout itself, source-level.
+        from importlib.resources import files
+
+        base_html = (files("outo_models.server") / "templates" / "base.html").read_text(
+            encoding="utf-8"
+        )
+        for legacy in ("--tile-bg", "--gap-tile", "--radius-pill", "--color-main"):
+            assert legacy not in base_html, legacy
+        # No inline style attribute re-introduces a raw color either.
+        assert not re.search(r'style="[^"]*#[0-9a-fA-F]{3,8}', body)
 
 
 class TestNavbarLeftAlignedAuth:
@@ -913,7 +958,7 @@ class TestNavbarLeftAlignedAuth:
     ) -> None:
         client, _, _ = app
         response = client.get("/")
-        nav = response.text.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = response.text.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         spacer = nav.find("nav-spacer")
         login = nav.find('href="/login"')
         signup = nav.find('href="/signup"')
@@ -951,9 +996,9 @@ class TestNavbarLeftAlignedAuth:
         asyncio.run(_approve())
         client.post("/api/auth/login", json={"username": "carol", "password": "password123!"})
         response = client.get("/")
-        nav = response.text.split('<nav class="navbar"', 1)[1].split("</nav>", 1)[0]
+        nav = response.text.split('<nav class="fp-navbar navbar"', 1)[1].split("</nav>", 1)[0]
         spacer = nav.find("nav-spacer")
-        chip = nav.find('class="profile-chip"')
+        chip = nav.find("profile-chip")
         assert chip != -1 and spacer != -1
         assert chip < spacer, "profile chip must be on the left of the spacer"
 
