@@ -4,6 +4,39 @@ Every public-interface change to `outo-models` is recorded here. Per
 AGENTS.md §2.8, CLI flags / REST endpoints / environment variables stay
 backwards-compatible, and breaking changes ship with a migration guide.
 
+## v0.7.0 — FlatPlanet web UI
+
+### Changed
+
+- **The server-rendered web UI now uses the FlatPlanet design system.** The
+  five upstream stylesheets are vendored verbatim under
+  `assets/static/flatplanet/`, a small shell stylesheet (`app.css`) carries
+  the page-shell glue and the Pretendard font faces, and the dark theme
+  follows the operating system through a `data-theme` attribute set by a
+  blocking `theme.js` in `<head>` (no toggle, nothing stored in
+  `localStorage`). Every page was migrated: shell, home, catalogs, repo,
+  profile, forms, Posts, admin. Visible copy, routes, form fields, element
+  ids, CSRF handling and the JavaScript hooks (`copy-btn`,
+  `data-copy-target`, `data-modal`, `data-modal-close`) are unchanged. No
+  public interface was removed or renamed. See
+  [design.md](design.md).
+
+### Added
+
+- `GET /static/flatplanet/{filename}` serves the vendored FlatPlanet
+  stylesheets — `.css` only, with the same traversal guards and
+  `Cache-Control: public, max-age=3600` as `/static/{filename}`.
+- `GET /static/{filename}` now also accepts `.css`, for the shell
+  stylesheet `app.css` (packaged asset only; the `.js` / `.svg` allowlist
+  and traversal guards are unchanged).
+
+### Removed
+
+- The retired `디자인.md` design spec (BLP Minimal Tile) is deleted. Nothing
+  in the code, the tests or the documentation referenced it any more, and
+  [design.md](design.md) is the reference for the design system the UI now
+  uses.
+
 ## v0.6.21 — the translated GPU fallback carries the hook effects too
 
 ### Fixed
