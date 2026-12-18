@@ -39,15 +39,20 @@ failure mid-bookkeeping does not leave the repo and the DB out of sync.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import os
-from collections.abc import Awaitable, Callable, Iterable
+import re
+import threading
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from io import BytesIO
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs
 
 from dulwich.errors import NotGitRepository
+from dulwich.protocol import ReceivableProtocol
 from dulwich.repo import Repo as _DulwichRepo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -154,14 +159,24 @@ type ASGISend = Callable[[dict[str, object]], Awaitable[None]]
 
 
 class _WsgiToAsgi:
-    """Minimal WSGI-to-ASGI bridge used to drive `dulwich.web.HTTPGitApplication`.
+    """Streaming WSGI-to-ASGI bridge used to drive `dulwich.web.HTTPGitApplication`.
 
-    The bridge buffers the request body into a `BytesIO` (v1 compromise;
-    see module docstring) and assembles a fresh WSGI environ per request.
-    Response streaming is collected into a single body chunk — git
-    responses are small (refs advertisement or status report), so a
-    single-buffered body is fine for v1.
+    The request body is buffered into a `BytesIO` up to `max_body_bytes`
+    (a push pack has to be complete before dulwich can unpack it; larger
+    bodies are answered with `413`).
+
+    The response is STREAMED. dulwich is a synchronous WSGI app, so it runs
+    in a worker thread and hands chunks to the event loop through a bounded
+    hand-off; the loop forwards each chunk with `await send(...)` as soon as
+    it arrives. A `git clone` therefore starts delivering pack bytes right
+    away, the server never holds a whole pack in memory, and a slow client
+    applies back-pressure instead of growing an unbounded buffer.
     """
+
+    #: Max chunks in flight between the dulwich worker thread and the loop.
+    #: Small enough that a stalled client cannot pin memory, large enough
+    #: that the pack writer rarely waits on the loop.
+    _STREAM_QUEUE_SLOTS = 32
 
     def __init__(
         self,
@@ -262,22 +277,33 @@ class _WsgiToAsgi:
         scope: dict[str, object],
         receive: ASGIReceive,
         send: ASGISend,
-    ) -> tuple[int, bytes] | None:
-        """Drive the WSGI app; return `(status_code, body)` or `None` on disconnect."""
+    ) -> tuple[int, None] | None:
+        """Drive the WSGI app and stream its response.
+
+        Returns `(status_code, None)` once the response is fully sent, or
+        `None` when the client disconnected before the response started. The
+        body is never returned to the caller: it is delivered through `send`
+        as it is produced.
+        """
         body = await self._buffer_body(receive)
         if body is None:
             return None
         if body is _OVER_LIMIT_SENTINEL:
             await _send_413(send)
-            return 413, b"Request body too large"
+            return 413, None
 
         environ = self._build_environ(scope, body)
 
         captured: dict[str, object] = {}
-        body_buffer: list[bytes] = []
+        loop = asyncio.get_running_loop()
+        outbox: asyncio.Queue[object] = asyncio.Queue()
+        slots = threading.Semaphore(self._STREAM_QUEUE_SLOTS)
+        stop = threading.Event()
+        sentinel: object = object()
 
         def write(data: bytes) -> None:
-            body_buffer.append(bytes(data))
+            """WSGI `write` callable; the event loop drains `outbox`."""
+            _hand_off(loop, outbox, slots, stop, bytes(data))
 
         def start_response(
             status: str,
@@ -288,50 +314,251 @@ class _WsgiToAsgi:
             captured["headers"] = headers
             return write
 
-        result: Iterable[bytes] = self._wsgi_app(environ, start_response)
-        # Drain the WSGI iterable — dulwich may write some bytes via
-        # `result.__next__` as well as via the `write` callable.
-        chunks: list[bytes] = []
-        for chunk in result:
-            if chunk:
-                chunks.append(bytes(chunk))
-        if hasattr(result, "close"):
-            result.close()
+        def run() -> None:
+            """Run the WSGI app and hand its output to the event loop."""
+            try:
+                result: Iterable[bytes] = self._wsgi_app(environ, start_response)
+                try:
+                    for chunk in result:
+                        if chunk:
+                            _hand_off(loop, outbox, slots, stop, bytes(chunk))
+                finally:
+                    close = getattr(result, "close", None)
+                    if callable(close):
+                        close()
+            except BaseException as exc:  # surfaced to the event loop
+                _hand_off(loop, outbox, slots, stop, exc)
+            finally:
+                _hand_off(loop, outbox, slots, stop, sentinel)
 
-        status = captured.get("status", "500 Internal Server Error")
+        worker = threading.Thread(target=run, name="git-wsgi", daemon=True)
+        worker.start()
+
+        started = False
+        status_code = 500
         try:
-            status_code = int(str(status).split(" ", 1)[0])
-        except (ValueError, AttributeError):
-            status_code = 500
-        response_headers_raw_obj = captured.get("headers", [])
-        response_headers_raw: list[object] = (
-            response_headers_raw_obj if isinstance(response_headers_raw_obj, list) else []
-        )
-        response_headers: list[tuple[bytes, bytes]] = []
-        for entry in response_headers_raw:
-            if not isinstance(entry, (list, tuple)) or len(entry) != 2:
-                continue
-            k, v = entry
-            kb = k.encode("latin-1") if isinstance(k, str) else bytes(k)
-            vb = v.encode("latin-1") if isinstance(v, str) else bytes(v)
-            response_headers.append((kb, vb))
+            while True:
+                item = await outbox.get()
+                slots.release()
+                if item is sentinel:
+                    break
+                if isinstance(item, BaseException):
+                    raise item
+                assert isinstance(item, bytes)
+                if not started:
+                    status_code = _status_code(captured)
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": status_code,
+                            "headers": _response_headers(captured),
+                        }
+                    )
+                    started = True
+                await send({"type": "http.response.body", "body": item, "more_body": True})
+        except BaseException:
+            # Client gone (or the response failed mid-stream): stop the
+            # producer so it never blocks on a queue nobody drains.
+            stop.set()
+            raise
 
-        body_out = b"".join(chunks) + b"".join(body_buffer)
-        await send(
-            {
-                "type": "http.response.start",
-                "status": status_code,
-                "headers": response_headers,
-            }
-        )
-        await send(
-            {
-                "type": "http.response.body",
-                "body": body_out,
-                "more_body": False,
-            }
-        )
-        return status_code, body_out
+        if not started:
+            status_code = _status_code(captured)
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": status_code,
+                    "headers": _response_headers(captured),
+                }
+            )
+        await send({"type": "http.response.body", "body": b"", "more_body": False})
+        return status_code, None
+
+
+def _hand_off(
+    loop: asyncio.AbstractEventLoop,
+    outbox: asyncio.Queue[object],
+    slots: threading.Semaphore,
+    stop: threading.Event,
+    item: object,
+) -> None:
+    """Hand `item` from the dulwich worker thread to the event loop.
+
+    A semaphore slot is taken first, so at most `_STREAM_QUEUE_SLOTS` chunks
+    are ever queued and the producer blocks (back-pressure) once the client
+    stops reading. `stop` is set only when the consumer has abandoned the
+    queue, so the producer then returns instead of blocking forever.
+    """
+    while not stop.is_set():
+        if not slots.acquire(timeout=0.05):
+            continue
+        try:
+            loop.call_soon_threadsafe(outbox.put_nowait, item)
+        except RuntimeError:
+            # Loop already closed; nobody is left to consume this item.
+            slots.release()
+        return
+    # The consumer is gone: the slot (if any) is nobody's to release.
+
+
+def _status_code(captured: dict[str, object]) -> int:
+    """Return the integer status captured from `start_response`."""
+    status = captured.get("status", "500 Internal Server Error")
+    try:
+        return int(str(status).split(" ", 1)[0])
+    except (ValueError, AttributeError):
+        return 500
+
+
+def _response_headers(captured: dict[str, object]) -> list[tuple[bytes, bytes]]:
+    """Encode the headers captured from `start_response` for ASGI."""
+    raw_obj = captured.get("headers", [])
+    raw: list[object] = raw_obj if isinstance(raw_obj, list) else []
+    out: list[tuple[bytes, bytes]] = []
+    for entry in raw:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            continue
+        k, v = entry
+        kb = k.encode("latin-1") if isinstance(k, str) else bytes(k)
+        vb = v.encode("latin-1") if isinstance(v, str) else bytes(v)
+        out.append((kb, vb))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# upload-pack fast path
+# ---------------------------------------------------------------------------
+
+#: Largest payload a single side-band pkt-line may carry. dulwich documents
+#: the same number: a pkt-line is at most 65520 bytes and the side-band frame
+#: spends 5 of them on the length prefix + channel byte.
+_SIDEBAND_FRAME_BYTES = 65515
+
+
+class _FastSidebandProtocol(ReceivableProtocol):
+    """`ReceivableProtocol` whose side-band writer does not re-copy its input.
+
+    dulwich frames side-band data with `blob = blob[65515:]`, which copies the
+    whole remaining payload for every 64 KiB frame — quadratic in the pack
+    size (a 64 MiB pack spent ~15 s in that loop, a 256 MiB clone ~5 min).
+    Walking an offset cursor over a `memoryview` emits byte-identical
+    pkt-lines in linear time.
+    """
+
+    def write_sideband(self, channel: int, blob: bytes) -> None:
+        """Write `blob` as side-band frames, without re-slicing the remainder."""
+        prefix = bytes([channel])
+        total = len(blob)
+        if total == 0:
+            # dulwich writes nothing for an empty payload; keep that exact.
+            return
+        if total <= _SIDEBAND_FRAME_BYTES:
+            self.write_pkt_line(prefix + blob)
+            return
+        view = memoryview(blob)
+        offset = 0
+        while offset < total:
+            end = min(offset + _SIDEBAND_FRAME_BYTES, total)
+            self.write_pkt_line(prefix + bytes(view[offset:end]))
+            offset = end
+
+
+def _build_wsgi_app(backend: _RepoBackend) -> Callable[..., Iterable[bytes]]:
+    """Return the dulwich WSGI app, with the fast upload-pack route when possible.
+
+    `dulwich.web.HTTPGitApplication` is used as-is for every route except
+    `POST /git-upload-pack`, which is served by an equivalent handler that
+    installs `_FastSidebandProtocol`. If anything about dulwich's internals
+    has drifted, the stock application is returned unchanged — the fast path
+    is an optimization, never a correctness requirement.
+    """
+    from dulwich.web import HTTPGitApplication
+
+    stock = HTTPGitApplication(backend=backend)  # type: ignore[arg-type]
+    try:
+        pattern = _upload_pack_pattern(stock)
+        fast = _upload_pack_wsgi(stock, backend, pattern)
+    except Exception as exc:  # dulwich internals moved; stay on the stock app
+        _LOGGER.warning("git_fast_sideband_disabled", extra={"error": str(exc)})
+        return stock
+    if fast is None:
+        return stock
+
+    def wsgi(environ: dict[str, Any], start_response: Any) -> Iterable[bytes]:
+        if environ.get("REQUEST_METHOD") == "POST":
+            match = pattern.search(str(environ.get("PATH_INFO", "")))
+            if match is not None and not match.string[: match.start()].endswith("/"):
+                return fast(environ, start_response)
+        fallback: Iterable[bytes] = stock(environ, start_response)
+        return fallback
+
+    return wsgi
+
+
+def _upload_pack_pattern(stock: Any) -> re.Pattern[str]:
+    """Return dulwich's own route pattern for `POST /git-upload-pack`."""
+    for method, pattern in stock.services:
+        if method == "POST" and pattern.pattern.endswith("git-upload-pack\\Z"):
+            return pattern  # type: ignore[no-any-return]
+    raise LookupError("dulwich exposes no POST /git-upload-pack route")
+
+
+def _upload_pack_wsgi(
+    stock: Any,
+    backend: _RepoBackend,
+    pattern: re.Pattern[str],
+) -> Callable[..., Iterable[bytes]] | None:
+    """Build a WSGI callable serving upload-pack with `_FastSidebandProtocol`.
+
+    Mirrors `dulwich.web.handle_service_request` for this one route; returns
+    `None` when the route or the handler class cannot be located.
+    """
+    from dulwich.web import HTTP_OK, ChunkReader, HTTPGitRequest, url_prefix
+
+    handlers = getattr(stock, "handlers", None)
+    handler_cls = handlers.get(b"git-upload-pack") if isinstance(handlers, dict) else None
+    if handler_cls is None:
+        return None
+
+    def service(req: Any, match: re.Match[str]) -> Iterator[bytes]:
+        if req.environ.get("CONTENT_TYPE") != "application/x-git-upload-pack-request":
+            yield req.forbidden("Invalid Content-Type")
+            return
+        repo_path = url_prefix(match)
+        try:
+            probe = backend.open_repository(repo_path)
+        except NotGitRepository as exc:
+            yield req.not_found(str(exc))
+            return
+        # The handler reopens the repository itself; drop the probe handle.
+        with contextlib.suppress(Exception):
+            probe.close()
+        req.nocache()
+        write = req.respond(HTTP_OK, "application/x-git-upload-pack-result")
+
+        def write_fn(data: bytes) -> int | None:
+            result = write(data)
+            return len(data) if result is not None else None
+
+        wsgi_input = req.environ["wsgi.input"]
+        if req.environ.get("HTTP_TRANSFER_ENCODING") == "chunked":
+            read = ChunkReader(wsgi_input).read
+        else:
+            read = wsgi_input.read
+        proto = _FastSidebandProtocol(read, write_fn)
+        handler = handler_cls(backend, [repo_path.encode("utf-8")], proto, stateless_rpc=True)
+        handler.handle()
+
+    def wsgi(environ: dict[str, Any], start_response: Any) -> Iterable[bytes]:
+        path = str(environ.get("PATH_INFO", ""))
+        match = pattern.search(path)
+        if match is None or match.string[: match.start()].endswith("/"):
+            fallback: Iterable[bytes] = stock(environ, start_response)
+            return fallback
+        req = HTTPGitRequest(environ, start_response, dumb=False, handlers=handlers)
+        return service(req, match)
+
+    return wsgi
 
 
 # Sentinel returned by `_WsgiToAsgi._buffer_body` to signal "too large".
@@ -557,13 +784,11 @@ class GitSmartService:
             return self._adapter
         # Import dulwich here so the module can be imported on systems
         # without dulwich for type-checking only.
-        from dulwich.web import HTTPGitApplication
-
         backend = _RepoBackend(repos_dir())
         # `dulwich.server.Backend` declares `open_repository(self, path: str)` but
         # our `_RepoBackend` widens the param to `str | bytes`; the call site is
         # still valid at runtime (every dulwich path is decodable).
-        wsgi = HTTPGitApplication(backend=backend)  # type: ignore[arg-type]
+        wsgi = _build_wsgi_app(backend)
         self._wsgi_app_factory = wsgi
         self._adapter = _WsgiToAsgi(wsgi, max_body_bytes=self._max_push_bytes)
         return self._adapter
