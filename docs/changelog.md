@@ -4,7 +4,7 @@ Every public-interface change to `outo-models` is recorded here. Per
 AGENTS.md §2.8, CLI flags / REST endpoints / environment variables stay
 backwards-compatible, and breaking changes ship with a migration guide.
 
-## Unreleased — file transfer performance
+## v0.8.0 — file transfer performance
 
 No public interface was removed or renamed. One flag was added
 (`omc upload --max-workers`); everything else is internal.
