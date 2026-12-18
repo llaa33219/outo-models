@@ -24,9 +24,16 @@ def mock_server() -> Iterator[_MockServer]:
 
 
 class _MockServer:
-    """Build `httpx.MockTransport` handlers for the orchestration test."""
+    """Build `httpx.MockTransport` handlers for the orchestration test.
+
+    `build` returns the Basic-auth transfer client; `build_api` returns the
+    Bearer client `download_repo` uses for the tree listing.
+    """
 
     def build(self, handler: Any) -> httpx.AsyncClient:
+        return build_async_client(SERVER, TOKEN, transport=httpx.MockTransport(handler))
+
+    def build_api(self, handler: Any) -> httpx.AsyncClient:
         return build_async_client(SERVER, TOKEN, transport=httpx.MockTransport(handler))
 
 
@@ -79,7 +86,10 @@ async def test_download_repo_handles_three_files(tmp_path: Path, mock_server: _M
         return httpx.Response(404)
 
     cfg = DownloadConfig(revision="main", local_dir=tmp_path / "out", max_workers=2)
-    async with mock_server.build(handler) as client:
+    async with (
+        mock_server.build(handler) as client,
+        mock_server.build_api(handler) as api_client,
+    ):
         outcomes = await download_repo(
             client=client,
             base_url=SERVER,
@@ -87,6 +97,7 @@ async def test_download_repo_handles_three_files(tmp_path: Path, mock_server: _M
             owner="alice",
             name="bert",
             config=cfg,
+            api_client=api_client,
         )
 
     out_dir = tmp_path / "out"
@@ -139,7 +150,10 @@ async def test_download_repo_resume_path(tmp_path: Path, mock_server: _MockServe
         return httpx.Response(404)
 
     cfg = DownloadConfig(revision="main", local_dir=out_dir, max_workers=1)
-    async with mock_server.build(handler) as client:
+    async with (
+        mock_server.build(handler) as client,
+        mock_server.build_api(handler) as api_client,
+    ):
         outcomes = await download_repo(
             client=client,
             base_url=SERVER,
@@ -147,6 +161,7 @@ async def test_download_repo_resume_path(tmp_path: Path, mock_server: _MockServe
             owner="alice",
             name="bert",
             config=cfg,
+            api_client=api_client,
         )
 
     assert outcomes[0].resumed
@@ -179,7 +194,10 @@ async def test_download_repo_streams_64_mib_random_file(
         return httpx.Response(404)
 
     cfg = DownloadConfig(revision="main", local_dir=tmp_path / "out", max_workers=1)
-    async with mock_server.build(handler) as client:
+    async with (
+        mock_server.build(handler) as client,
+        mock_server.build_api(handler) as api_client,
+    ):
         outcomes = await download_repo(
             client=client,
             base_url=SERVER,
@@ -187,9 +205,93 @@ async def test_download_repo_streams_64_mib_random_file(
             owner="alice",
             name="bert",
             config=cfg,
+            api_client=api_client,
         )
 
     target = tmp_path / "out" / "blob.bin"
     assert target.exists()
     assert hashlib.sha256(target.read_bytes()).hexdigest() == digest
     assert outcomes[0].bytes_downloaded == size
+
+
+async def test_tree_listing_uses_a_bearer_client(tmp_path: Path, mock_server: _MockServer) -> None:
+    """The tree listing must carry `Authorization: Bearer <token>`.
+
+    The server authenticates `/api/repos/{owner}/{name}/files` with the
+    Bearer PAT (`get_current_user_optional`) while `/resolve/...` and the
+    LFS endpoint take HTTP Basic (`resolve_git_identity`). A private repo
+    answered 404 for a Basic-only listing, so `download_repo` lists through
+    a Bearer client built from `base_url` + `token`.
+    """
+    body = b"payload" * 10
+    seen: list[tuple[str, str | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, request.headers.get("Authorization")))
+        if request.url.path.endswith("/files"):
+            return _files_response(
+                [{"name": "a.bin", "path": "a.bin", "kind": "file", "size_bytes": len(body)}]
+            )
+        if request.url.path.endswith("/resolve/main/a.bin"):
+            return httpx.Response(200, content=body)
+        return httpx.Response(404)
+
+    cfg = DownloadConfig(revision="main", local_dir=tmp_path / "out", max_workers=1)
+    async with (
+        mock_server.build(handler) as basic_client,
+        mock_server.build_api(handler) as api_client,
+    ):
+        outcomes = await download_repo(
+            client=basic_client,
+            base_url=SERVER,
+            token=TOKEN,
+            owner="alice",
+            name="bert",
+            config=cfg,
+            api_client=api_client,
+        )
+
+    listing = [auth for path, auth in seen if path.endswith("/files")]
+    transfer = [auth for path, auth in seen if "/resolve/" in path]
+    assert listing == [f"Bearer {TOKEN}"]
+    assert transfer and all(a == f"Bearer {TOKEN}" for a in transfer)
+    assert (tmp_path / "out" / "a.bin").read_bytes() == body
+    assert len(outcomes) == 1
+
+
+async def test_explicit_api_client_is_used_for_listing(
+    tmp_path: Path, mock_server: _MockServer
+) -> None:
+    """An injected `api_client` replaces the internally built Bearer client."""
+    body = b"x" * 32
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("Authorization"))
+        if request.url.path.endswith("/files"):
+            return _files_response(
+                [{"name": "a.bin", "path": "a.bin", "kind": "file", "size_bytes": len(body)}]
+            )
+        if request.url.path.endswith("/resolve/main/a.bin"):
+            return httpx.Response(200, content=body)
+        return httpx.Response(404)
+
+    cfg = DownloadConfig(revision="main", local_dir=tmp_path / "out", max_workers=1)
+    async with (
+        mock_server.build(handler) as basic_client,
+        build_async_client(
+            SERVER, "other-token", transport=httpx.MockTransport(handler)
+        ) as api_client,
+    ):
+        await download_repo(
+            client=basic_client,
+            base_url=SERVER,
+            token=TOKEN,
+            owner="alice",
+            name="bert",
+            config=cfg,
+            api_client=api_client,
+        )
+
+    assert "Bearer other-token" in seen
+    assert (tmp_path / "out" / "a.bin").read_bytes() == body

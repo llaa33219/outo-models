@@ -38,6 +38,7 @@ from rich.progress import (
 from outo_models_cli import api
 from outo_models_cli.downloader.transfer import FileOutcome, transfer_one
 from outo_models_cli.downloader.walk import walk_repo_async
+from outo_models_cli.http import build_async_client
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +91,7 @@ async def download_repo(
     name: str,
     config: DownloadConfig,
     on_progress: Callable[[str], None] | None = None,
+    api_client: httpx.AsyncClient | None = None,
 ) -> list[FileOutcome]:
     """Walk `owner/name` and stream every file under `config.local_dir`.
 
@@ -100,15 +102,36 @@ async def download_repo(
     rendering — `on_progress` is a per-file completion notification the
     CLI uses to print a one-line summary without subscribing to the
     Rich bar stream.
+
+    Two credentials are needed, because the server authenticates the two
+    surfaces differently: `/api/repos/{owner}/{name}/files` takes a Bearer
+    PAT (`get_current_user_optional`), while `/{owner}/{name}/resolve/...`
+    and the LFS object endpoint take HTTP Basic (`resolve_git_identity`).
+    A private repository answers `404` for a Basic-only listing, so the
+    tree walk uses a Bearer client built from `base_url` + `token` — or
+    `api_client` when the caller supplies its own (a test transport, or a
+    client that can authenticate both surfaces).
     """
-    files = await walk_repo_async(
-        client,
-        owner=owner,
-        name=name,
-        revision=config.revision,
-        include=config.include,
-        exclude=config.exclude,
-    )
+    if api_client is None:
+        # Built here (not injected) so every caller gets the right
+        # credential without thinking about it; `api_client=` lets a caller
+        # route the listing through its own transport.
+        api_client = build_async_client(base_url, token)
+        owns_api_client = True
+    else:
+        owns_api_client = False
+    try:
+        files = await walk_repo_async(
+            api_client,
+            owner=owner,
+            name=name,
+            revision=config.revision,
+            include=config.include,
+            exclude=config.exclude,
+        )
+    finally:
+        if owns_api_client:
+            await api_client.aclose()
 
     config.local_dir.mkdir(parents=True, exist_ok=True)
     semaphore = asyncio.Semaphore(max(1, config.max_workers))

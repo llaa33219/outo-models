@@ -49,6 +49,12 @@ configured servers; `omc auth logout [--server ...]`; `omc auth whoami`.
 
 ## Large-data behavior
 
+`download` authenticates the two server surfaces separately: the repository
+tree listing (`/api/repos/{owner}/{name}/files`) uses the Bearer PAT, while
+file bytes (`/{owner}/{name}/resolve/...` and the LFS object endpoint) use
+HTTP Basic. A private repository therefore downloads with the same
+credentials as a public one.
+
 `download` is built for big repositories: files stream to `<name>.part` and
 rename atomically on completion; an interrupted run resumes via HTTP `Range`
 when the server's ETag still matches (mismatch → full redownload); transfers

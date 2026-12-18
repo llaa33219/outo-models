@@ -20,7 +20,7 @@ import respx
 from typer.testing import CliRunner
 
 from outo_models_cli.downloader import DownloadConfig, download_repo
-from outo_models_cli.http import build_basic_async_client
+from outo_models_cli.http import build_async_client, build_basic_async_client
 from outo_models_cli.main import app
 
 SERVER = "http://dl.test"
@@ -39,11 +39,18 @@ def mock_server() -> Iterator[_MockServer]:
 
 
 class _MockServer:
-    """Build `httpx.MockTransport` handlers for the LFS redirect test."""
+    """Build `httpx.MockTransport` handlers for the LFS redirect test.
+
+    `build` is the Basic-auth transfer client; `build_api` is the Bearer
+    client `download_repo` uses for the tree listing.
+    """
 
     def build(self, handler: Any) -> httpx.AsyncClient:
         transport = httpx.MockTransport(handler)
         return build_basic_async_client(SERVER, USERNAME, TOKEN, transport=transport)
+
+    def build_api(self, handler: Any) -> httpx.AsyncClient:
+        return build_async_client(SERVER, TOKEN, transport=httpx.MockTransport(handler))
 
 
 def _files_response(entries: list[dict[str, Any]]) -> httpx.Response:
@@ -83,7 +90,10 @@ async def test_download_follows_lfs_redirect_to_object_bytes(
         return httpx.Response(404)
 
     cfg = DownloadConfig(revision="main", local_dir=tmp_path / "out", max_workers=1)
-    async with mock_server.build(handler) as client:
+    async with (
+        mock_server.build(handler) as client,
+        mock_server.build_api(handler) as api_client,
+    ):
         outcomes = await download_repo(
             client=client,
             base_url=SERVER,
@@ -91,6 +101,7 @@ async def test_download_follows_lfs_redirect_to_object_bytes(
             owner="alice",
             name="bert",
             config=cfg,
+            api_client=api_client,
         )
 
     target = tmp_path / "out" / "big.bin"
@@ -134,7 +145,10 @@ async def test_download_redirect_preserves_basic_auth(
         return httpx.Response(404)
 
     cfg = DownloadConfig(revision="main", local_dir=tmp_path / "out", max_workers=1)
-    async with mock_server.build(handler) as client:
+    async with (
+        mock_server.build(handler) as client,
+        mock_server.build_api(handler) as api_client,
+    ):
         await download_repo(
             client=client,
             base_url=SERVER,
@@ -142,6 +156,7 @@ async def test_download_redirect_preserves_basic_auth(
             owner="alice",
             name="bert",
             config=cfg,
+            api_client=api_client,
         )
     assert captured["authorization"].startswith("Basic ")
     # Spot-check that the credentials match the test inputs.
