@@ -30,6 +30,7 @@ import typer
 
 from outo_models_cli import api
 from outo_models_cli.api import lfs as lfs_api
+from outo_models_cli.api.lfs_upload import DEFAULT_UPLOAD_WORKERS
 from outo_models_cli.commands._shared import (
     _MAX_FILE_BYTES,
     _SINGLE_REQUEST_TOTAL_BYTES,
@@ -67,6 +68,10 @@ def upload_command(
         str | None,
         typer.Option(help="Commit message."),
     ] = None,
+    max_workers: Annotated[
+        int,
+        typer.Option(help="Parallel LFS object uploads (default: 4)."),
+    ] = DEFAULT_UPLOAD_WORKERS,
     server: Annotated[str | None, typer.Option(help="Target server URL.")] = None,
 ) -> None:
     """PURPOSE
@@ -80,7 +85,7 @@ def upload_command(
     USAGE
     omc upload <owner>/<name> <local-path>
                            [--path-in-repo <subdir>] [--message <text>]
-                           [--server <url>]"""
+                           [--max-workers <int>] [--server <url>]"""
     store: Store = ctx.obj["store"]
     config_path: Path | None = ctx.obj.get("config_path")
     try:
@@ -100,7 +105,11 @@ def upload_command(
     bearer_client = api.with_client(base_url, token)
     basic_client = build_basic_client(base_url, username, token)
     try:
-        partition = lfs_api.partition_files(files, cap_bytes=_MAX_FILE_BYTES)
+        partition = lfs_api.partition_files(
+            files,
+            cap_bytes=_MAX_FILE_BYTES,
+            hash_workers=max_workers,
+        )
         if not partition.large:
             _upload_small_only(
                 bearer_client,
@@ -118,6 +127,7 @@ def upload_command(
                 owner=owner,
                 name=name,
                 partition=partition,
+                max_workers=max_workers,
             )
         with bearer_client:
             result = commit_mixed(
@@ -192,6 +202,7 @@ def _run_lfs_upload(
     owner: str,
     name: str,
     partition: lfs_api.Partition,
+    max_workers: int = DEFAULT_UPLOAD_WORKERS,
 ) -> dict[str, bytes]:
     """Drive the LFS batch + PUT dance; surface per-object errors with one-line output.
 
@@ -237,6 +248,7 @@ def _run_lfs_upload(
             basic_client,
             actions=actions,
             paths_by_oid=paths_by_oid,
+            max_workers=max_workers,
         )
     return lfs_api.pointers_for(partition.large)
 

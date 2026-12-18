@@ -1,3 +1,6 @@
+import pytest
+
+
 class _Recorder:
     """Stand-in progress sink capturing task descriptions for assertions."""
 
@@ -99,3 +102,153 @@ class Test413SurfacesServerReason:
             )
         assert "shard-00001.safetensors" in str(excinfo.value)
         assert "OUTO_LFS_MAX_OBJECT_BYTES" in str(excinfo.value)
+
+
+class TestUploadObjectsConcurrency:
+    """Several LFS objects upload at the same time, bounded by `max_workers`."""
+
+    def test_puts_overlap(self, tmp_path, monkeypatch):
+        import threading
+
+        import httpx
+
+        from outo_models_cli.api.lfs_batch import BatchAction
+        from outo_models_cli.api.lfs_upload import upload_objects
+
+        paths = []
+        actions = []
+        for i in range(4):
+            f = tmp_path / f"shard{i}.bin"
+            f.write_bytes(b"x" * 1024)
+            paths.append(f)
+            actions.append(
+                BatchAction(oid=f"{i}" * 64, size=1024, href=f"http://srv/put{i}", header={})
+            )
+
+        started = threading.Barrier(4, timeout=5)
+        in_flight = threading.Semaphore(0)
+
+        def fake_put(client, **kwargs):
+            # Block until all four PUTs are in flight at once.
+            in_flight.release()
+            started.wait()
+
+        monkeypatch.setattr("outo_models_cli.api.lfs_upload._put_stream", fake_put)
+        client = httpx.Client()
+        try:
+            upload_objects(
+                client,
+                actions=actions,
+                paths_by_oid={a.oid: [p] for a, p in zip(actions, paths, strict=True)},
+                show_progress=False,
+                progress=_Recorder(),
+                max_workers=4,
+            )
+        finally:
+            client.close()
+
+    def test_max_workers_one_stays_serial(self, tmp_path, monkeypatch):
+        import httpx
+
+        from outo_models_cli.api.lfs_batch import BatchAction
+        from outo_models_cli.api.lfs_upload import upload_objects
+
+        paths = []
+        actions = []
+        for i in range(3):
+            f = tmp_path / f"shard{i}.bin"
+            f.write_bytes(b"x" * 512)
+            paths.append(f)
+            actions.append(
+                BatchAction(oid=f"{i}" * 64, size=512, href=f"http://srv/put{i}", header={})
+            )
+
+        order: list[str] = []
+
+        def fake_put(client, **kwargs):
+            order.append(kwargs["url"])
+
+        monkeypatch.setattr("outo_models_cli.api.lfs_upload._put_stream", fake_put)
+        client = httpx.Client()
+        try:
+            upload_objects(
+                client,
+                actions=actions,
+                paths_by_oid={a.oid: [p] for a, p in zip(actions, paths, strict=True)},
+                show_progress=False,
+                progress=_Recorder(),
+                max_workers=1,
+            )
+        finally:
+            client.close()
+        assert order == [a.href for a in actions]
+
+    def test_failure_propagates_and_no_thread_leaks(self, tmp_path, monkeypatch):
+        import threading
+
+        import httpx
+
+        from outo_models_cli.api.lfs_batch import BatchAction
+        from outo_models_cli.api.lfs_upload import upload_objects
+        from outo_models_cli.errors import BadResponseError
+
+        paths = []
+        actions = []
+        for i in range(4):
+            f = tmp_path / f"shard{i}.bin"
+            f.write_bytes(b"x" * 256)
+            paths.append(f)
+            actions.append(
+                BatchAction(oid=f"{i}" * 64, size=256, href=f"http://srv/put{i}", header={})
+            )
+
+        def fake_put(client, **kwargs):
+            if kwargs["url"].endswith("put2"):
+                raise BadResponseError("boom")
+
+        monkeypatch.setattr("outo_models_cli.api.lfs_upload._put_stream", fake_put)
+        before = {t.name for t in threading.enumerate()}
+        client = httpx.Client()
+        try:
+            with pytest.raises(BadResponseError):
+                upload_objects(
+                    client,
+                    actions=actions,
+                    paths_by_oid={a.oid: [p] for a, p in zip(actions, paths, strict=True)},
+                    show_progress=False,
+                    progress=_Recorder(),
+                    max_workers=4,
+                )
+        finally:
+            client.close()
+        after = {t.name for t in threading.enumerate()} - before
+        assert not any(name.startswith("omc-lfs-put") for name in after)
+
+    def test_missing_source_still_fails_before_any_put(self, tmp_path, monkeypatch):
+        import httpx
+
+        from outo_models_cli.api.lfs_batch import BatchAction
+        from outo_models_cli.api.lfs_upload import upload_objects
+        from outo_models_cli.errors import BadResponseError
+
+        action = BatchAction(oid="a" * 64, size=10, href="http://srv/put", header={})
+        calls: list[str] = []
+
+        def fake_put(client, **kwargs):
+            calls.append(kwargs["url"])
+
+        monkeypatch.setattr("outo_models_cli.api.lfs_upload._put_stream", fake_put)
+        client = httpx.Client()
+        try:
+            with pytest.raises(BadResponseError):
+                upload_objects(
+                    client,
+                    actions=[action],
+                    paths_by_oid={},
+                    show_progress=False,
+                    progress=_Recorder(),
+                    max_workers=4,
+                )
+        finally:
+            client.close()
+        assert calls == []

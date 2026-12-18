@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -52,6 +53,11 @@ PUT_CHUNK_BYTES = 1024 * 1024
 #: Same chunk size used when computing the sha256 alongside the PUT
 #: stream. Identical to `PUT_CHUNK_BYTES` so a single read loop drives both.
 HASH_CHUNK_BYTES = 1024 * 1024
+
+#: Files hashed at the same time during partitioning. sha256 is CPU-bound,
+#: so a few threads keep the hash phase from serializing a multi-shard
+#: upload; `--max-workers` overrides it.
+DEFAULT_HASH_WORKERS = 4
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +144,7 @@ def partition_files(
     *,
     cap_bytes: int,
     show_progress: bool = True,
+    hash_workers: int = DEFAULT_HASH_WORKERS,
 ) -> Partition:
     """Split `files` into small (multipart) and large (LFS) buckets.
 
@@ -150,30 +157,44 @@ def partition_files(
     from outo_models_cli.errors import BadResponseError
 
     small: list[Path] = []
-    large: list[LargeFile] = []
-    hashing: _ProgressSink | None = None
+    candidates: list[tuple[Path, int]] = []
+    for f in files:
+        size = f.stat().st_size
+        if size <= cap_bytes:
+            small.append(f)
+        else:
+            candidates.append((f, size))
+
+    hashing: _ProgressSink | None = _make_hash_progress() if show_progress and candidates else None
     try:
-        for f in files:
-            size = f.stat().st_size
-            if size <= cap_bytes:
-                small.append(f)
-                continue
-            if hashing is None and show_progress:
-                hashing = _make_hash_progress()
-            task_id = (
-                hashing.add_task(f"hash {f.name}", total=size) if hashing is not None else None
-            )
-            oid, observed = _sha256_of(f, progress=hashing, task_id=task_id)
-            if hashing is not None and task_id is not None:
-                hashing.remove_task(task_id)
+        # sha256 is CPU-bound and independent per file, so several files are
+        # hashed at once; the disk sees one sequential read per file either
+        # way. Without this a 4-shard model repo sat in single-threaded
+        # hashing before a single byte reached the network.
+        workers = max(1, min(hash_workers, len(candidates))) if candidates else 1
+
+        def _hash_one(item: tuple[Path, int]) -> LargeFile:
+            path, size = item
+            task_id = hashing.add_task(f"hash {path.name}", total=size) if hashing else None
+            try:
+                oid, observed = _sha256_of(path, progress=hashing, task_id=task_id)
+            finally:
+                if hashing is not None and task_id is not None:
+                    hashing.remove_task(task_id)
             if observed != size:
                 # Defensive: `stat().st_size` could race with concurrent
                 # writers. Surface as `BadResponseError`-shaped failure so
-                # the user sees a clean English line, not a Python traceback.
+                # the user sees a clean English line, not a traceback.
                 raise BadResponseError(
-                    f"Size of {f} changed during hashing ({observed} != {size}); retry.",
+                    f"Size of {path} changed during hashing ({observed} != {size}); retry.",
                 )
-            large.append(LargeFile(path=f, oid=oid, size=size))
+            return LargeFile(path=path, oid=oid, size=size)
+
+        if workers == 1:
+            large = [_hash_one(item) for item in candidates]
+        else:
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="omc-hash") as pool:
+                large = list(pool.map(_hash_one, candidates))
     finally:
         if hashing is not None:
             hashing.stop()
@@ -273,6 +294,7 @@ def pointers_for(large: list[LargeFile]) -> dict[str, bytes]:
 
 
 __all__ = [
+    "DEFAULT_HASH_WORKERS",
     "HASH_CHUNK_BYTES",
     "LFS_CONTENT_TYPE",
     "PUT_CHUNK_BYTES",

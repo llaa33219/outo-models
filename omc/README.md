@@ -110,7 +110,8 @@ lower-cased, `http://` prepended when the input carries no scheme.
 
 ## Git LFS
 
-Files larger than 100 MiB are uploaded through Git LFS automatically;
+Files larger than 100 MiB are uploaded through Git LFS automatically,
+with up to `--max-workers` (default 4) objects streaming at the same time;
 the CLI partitions the input set, runs the LFS batch + PUT dance for
 each large file, and commits the resulting pointer text alongside any
 small files in a single commit. No `git lfs track` setup is required

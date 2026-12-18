@@ -45,7 +45,7 @@ configured servers; `omc auth logout [--server ...]`; `omc auth whoami`.
 | `omc repo list [--owner ...] [--kind ...]` | list repositories |
 | `omc ls <owner>/<name> [--path subdir] [--revision main]` | list files |
 | `omc download <owner>/<name> [--revision ...] [--include "*.safetensors"] [--exclude ...] [--local-dir DIR] [--max-workers 8]` | download a repo |
-| `omc upload <owner>/<name> <path> [--path-in-repo subdir] [--message ...]` | upload a file or folder |
+| `omc upload <owner>/<name> <path> [--path-in-repo subdir] [--message ...] [--max-workers 4]` | upload a file or folder |
 
 ## Large-data behavior
 
@@ -53,7 +53,12 @@ configured servers; `omc auth logout [--server ...]`; `omc auth whoami`.
 rename atomically on completion; an interrupted run resumes via HTTP `Range`
 when the server's ETag still matches (mismatch → full redownload); transfers
 run with bounded parallelism and rich progress bars; nothing is buffered
-whole into memory.
+whole into memory. A file that is already on disk with the size the server
+reports is skipped, so re-running a download only fetches what is missing.
+
+`upload` hashes the large files in parallel and streams up to
+`--max-workers` LFS objects at the same time (default 4), so a multi-shard
+model folder is not limited to one TCP stream.
 
 `upload` caps single files at 100 MiB (the server's `/upload` limit). Bigger
 artifacts belong in git + LFS:

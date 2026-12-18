@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ class FileOutcome:
     bytes_downloaded: int
     resumed: bool
     verified: bool  # True when an ETag / sha check was performed
+    skipped: bool = False  # True when the local file was already complete
 
 
 async def transfer_one(
@@ -41,10 +43,36 @@ async def transfer_one(
     progress: Progress,
     task_id: Any,
 ) -> FileOutcome:
-    """Stream `file` from the server to `target`, honouring `.part` resume."""
+    """Stream `file` from the server to `target`, honouring `.part` resume.
+
+    A `target` that already holds the full `file.size_bytes` is left alone
+    and reported as skipped — re-running a download must not re-fetch the
+    weights that are already on disk. A partial `.part` still resumes.
+    """
     url = api.resolve_url(owner=owner, name=name, revision=revision, path=file.path)
+
+    def _local_sizes() -> tuple[int | None, int]:
+        """Return `(target_size, part_size)`; `None` when the target is absent."""
+        try:
+            target_size: int | None = target.stat().st_size
+        except OSError:
+            target_size = None
+        try:
+            part_size = part_path.stat().st_size
+        except OSError:
+            part_size = 0
+        return target_size, part_size
+
     part_path = target.with_suffix(target.suffix + ".part")
-    existing_size = part_path.stat().st_size if part_path.exists() else 0
+    target_size, existing_size = await asyncio.to_thread(_local_sizes)
+    if file.size_bytes is not None and target_size == file.size_bytes:
+        return FileOutcome(
+            path=file.path,
+            bytes_downloaded=0,
+            resumed=False,
+            verified=True,
+            skipped=True,
+        )
 
     headers: dict[str, str] = {}
     if existing_size > 0:
@@ -114,7 +142,10 @@ async def transfer_one(
                 async for chunk in response.aiter_bytes(chunk_size=CHUNK_BYTES):
                     if not chunk:
                         continue
-                    fp.write(chunk)
+                    # The write is blocking disk I/O; keep it off the event
+                    # loop so one slow disk cannot stall every other
+                    # in-flight download.
+                    await asyncio.to_thread(fp.write, chunk)
                     bytes_written += len(chunk)
                     progress.update(task_id, completed=bytes_written)
                     if sha is not None:

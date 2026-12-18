@@ -16,6 +16,7 @@ sees one combined ETA rather than N independent bars.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -38,6 +39,12 @@ from outo_models_cli.errors import (
     map_response_error,
 )
 from outo_models_cli.http import TIMEOUT_PUT
+
+#: Default number of LFS objects uploaded at the same time. A model repo is
+#: typically a handful of multi-GB shards, and each shard is one TCP stream;
+#: a few in flight is enough to fill a link without starving the server's
+#: disk. `--max-workers` overrides it.
+DEFAULT_UPLOAD_WORKERS = 4
 
 
 class _ProgressLike(Protocol):
@@ -121,6 +128,7 @@ def upload_objects(
     paths_by_oid: dict[str, list[Path]],
     show_progress: bool = True,
     progress: _ProgressLike | None = None,
+    max_workers: int = DEFAULT_UPLOAD_WORKERS,
 ) -> None:
     """Stream-PUT every `BatchAction` from disk with a Rich progress bar.
 
@@ -130,6 +138,11 @@ def upload_objects(
     "weights-00002-of-00004.safetensors", never a sha prefix. The caller
     MUST ensure `actions` and `paths_by_oid` agree on the oid set.
     `progress` lets tests inject a recorder instead of Rich.
+
+    Up to `max_workers` PUTs run at the same time. `httpx.Client` is safe
+    to share across threads, and each PUT streams its own file, so peak
+    memory stays O(workers * chunk). The first failure is re-raised once
+    the in-flight uploads have settled, so no thread outlives the call.
     """
     if not actions:
         return
@@ -146,13 +159,23 @@ def upload_objects(
     total_bytes = sum(a.size for a in actions)
     if progress is not None:
         _upload_all(
-            progress, client, actions=actions, paths_by_oid=paths_by_oid, total_bytes=total_bytes
+            progress,
+            client,
+            actions=actions,
+            paths_by_oid=paths_by_oid,
+            total_bytes=total_bytes,
+            max_workers=max_workers,
         )
         return
     progress_cm: Any = Progress(*columns, expand=True) if show_progress else _NullProgress()
     with progress_cm as active:
         _upload_all(
-            active, client, actions=actions, paths_by_oid=paths_by_oid, total_bytes=total_bytes
+            active,
+            client,
+            actions=actions,
+            paths_by_oid=paths_by_oid,
+            total_bytes=total_bytes,
+            max_workers=max_workers,
         )
 
 
@@ -163,26 +186,55 @@ def _upload_all(
     actions: list[BatchAction],
     paths_by_oid: dict[str, list[Path]],
     total_bytes: int,
+    max_workers: int = DEFAULT_UPLOAD_WORKERS,
 ) -> None:
     overall = progress.add_task(f"Total ({len(actions)} object(s))", total=total_bytes)
+    # Validate every action up front so a missing source fails before any
+    # bytes are on the wire, exactly as the serial loop did.
+    sources: list[Path] = []
     for action in actions:
-        sources = paths_by_oid.get(action.oid) or []
-        if not sources:
+        found = paths_by_oid.get(action.oid) or []
+        if not found:
             raise BadResponseError(
                 f"LFS action for oid {action.oid} has no source file on disk.",
             )
-        task_id = progress.add_task(sources[0].name, total=action.size)
-        _put_stream(
-            client,
-            url=action.href,
-            path=sources[0],
-            extra_headers=action.header,
-            progress=progress,
-            task_id=task_id,
-        )
-        progress.update(task_id, completed=action.size)
-        progress.update(overall, advance=action.size)
-        progress.remove_task(task_id)
+        sources.append(found[0])
+
+    workers = max(1, min(max_workers, len(actions)))
+
+    def _one(index: int) -> None:
+        action = actions[index]
+        task_id = progress.add_task(sources[index].name, total=action.size)
+        try:
+            _put_stream(
+                client,
+                url=action.href,
+                path=sources[index],
+                extra_headers=action.header,
+                progress=progress,
+                task_id=task_id,
+            )
+        finally:
+            progress.update(task_id, completed=action.size)
+            progress.update(overall, advance=action.size)
+            progress.remove_task(task_id)
+
+    if workers == 1:
+        for index in range(len(actions)):
+            _one(index)
+        return
+
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="omc-lfs-put") as pool:
+        futures = [pool.submit(_one, index) for index in range(len(actions))]
+        first_error: BaseException | None = None
+        for future in futures:
+            try:
+                future.result()
+            except BaseException as exc:  # re-raised below, once all have settled
+                if first_error is None:
+                    first_error = exc
+        if first_error is not None:
+            raise first_error
 
 
 class _NullProgress:
