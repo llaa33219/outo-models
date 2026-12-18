@@ -46,10 +46,16 @@ from pathlib import Path
 
 from dulwich import porcelain
 from dulwich.errors import NotGitRepository
+from dulwich.index import Index, IndexEntry
+from dulwich.object_store import iter_tree_contents
+from dulwich.objects import Blob, Commit, ObjectID
 from dulwich.refs import Ref
 from dulwich.repo import Repo as _DulwichRepo
 
+from outo_models.logging import get_logger
 from outo_models.repos.storage import REPO_LOCKS, repo_fs_path
+
+_LOGGER = get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +120,124 @@ def _join_repo_path(prefix: str, name: str) -> Path:
     return Path(prefix) / name
 
 
+def _branch_ref(branch: str) -> Ref:
+    """Return the fully-qualified ref name for a branch."""
+    return Ref(b"refs/heads/" + branch.encode("ascii"))
+
+
+def _borrowed_worktree(worktree: Path, fs_path: Path, branch: str) -> _DulwichRepo | None:
+    """Initialise a worktree that borrows the bare repo's objects.
+
+    The worktree's object store points at the bare repository through
+    `objects/info/alternates`, so no object is copied and no pack is
+    regenerated — a full `porcelain.clone` of a multi-GB repository costs
+    seconds of zlib re-compression on every single upload. Returns `None`
+    when the bare repo has no such branch yet (an empty repo) or when
+    anything about the borrow fails; the caller then falls back to a clone.
+    """
+    try:
+        # `Repo.init` creates `<path>/.git` but not the parents, so the
+        # directory itself has to exist first.
+        worktree.mkdir(parents=True, exist_ok=True)
+        repo = _DulwichRepo.init(str(worktree))
+    except Exception:  # pragma: no cover - defensive; caller falls back
+        _discard_partial_worktree(worktree)
+        return None
+    try:
+        repo.object_store.add_alternate_path(str(fs_path / "objects"))
+        with _DulwichRepo(str(fs_path)) as bare:
+            try:
+                tip = bare.refs[_branch_ref(branch)]
+            except KeyError:
+                # Empty bare repo: nothing to borrow, and the caller clones
+                # into this same path, so it has to be left as it was found.
+                repo.close()
+                _discard_partial_worktree(worktree)
+                return None
+        repo.refs[_branch_ref(branch)] = tip
+        repo.refs.set_symbolic_ref(Ref(b"HEAD"), _branch_ref(branch))
+        return repo
+    except Exception:
+        with contextlib.suppress(Exception):
+            repo.close()
+        # A half-built worktree would make the caller's fallback clone fail
+        # with `FileExistsError`, so leave the path clean.
+        _discard_partial_worktree(worktree)
+        return None
+
+
+def _discard_partial_worktree(worktree: Path) -> None:
+    """Remove whatever a failed borrow left behind under `worktree`."""
+    with contextlib.suppress(OSError):
+        shutil.rmtree(worktree, ignore_errors=True)
+        worktree.mkdir(parents=True, exist_ok=True)
+
+
+def _materialize_paths(repo: _DulwichRepo, tree_id: ObjectID, wanted: set[bytes]) -> None:
+    """Check out only the tip-tree entries whose path is in `wanted`.
+
+    Every other entry is left out of the worktree on purpose: its index
+    entry is written straight from the tree in `_index_from_tree`, so the
+    new commit still contains it without the bytes ever touching disk.
+    """
+    store = repo.object_store
+    worktree = Path(repo.path)
+    for entry in iter_tree_contents(store, tree_id):
+        path = entry.path
+        if path is None or entry.sha is None or path not in wanted:
+            continue
+        if entry.mode is None or (entry.mode & 0o170000) != 0o100000:
+            continue  # only regular files are materialized
+        target = worktree / path.decode("utf-8", errors="surrogateescape")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        obj = store[entry.sha]
+        if not isinstance(obj, Blob):
+            continue
+        target.write_bytes(obj.as_raw_string())
+
+
+def _index_from_tree(repo: _DulwichRepo, tree_id: ObjectID, *, skip: set[bytes]) -> Index:
+    """Build the worktree index from the tip tree without checking files out.
+
+    Entries in `skip` are left out so the caller can stage the uploaded
+    (or deleted) path itself. `porcelain.add` / `porcelain.remove` then
+    operate on a normal index, exactly as they do after a clone.
+    """
+    store = repo.object_store
+    index = Index(repo.index_path(), read=False)
+    for entry in iter_tree_contents(store, tree_id):
+        path = entry.path
+        if path is None or entry.sha is None or entry.mode is None or path in skip:
+            continue
+        if (entry.mode & 0o170000) not in (0o100000, 0o120000):
+            continue  # trees and submodules are not index entries
+        index[path] = IndexEntry(
+            ctime=0,
+            mtime=0,
+            dev=0,
+            ino=0,
+            mode=entry.mode,
+            uid=0,
+            gid=0,
+            size=0,
+            sha=entry.sha,
+        )
+    index.write()
+    return index
+
+
+def _tip_tree(repo: _DulwichRepo) -> ObjectID | None:
+    """Return the tree id of the worktree's HEAD commit, or `None`."""
+    try:
+        head = repo[Ref(b"HEAD")]
+    except (KeyError, NotGitRepository):
+        return None
+    if not isinstance(head, Commit):
+        return None
+    tree = head.tree
+    return ObjectID(tree) if isinstance(tree, bytes) else None
+
+
 def _commit_files_sync_inner(
     *,
     fs_path: Path,
@@ -150,28 +274,21 @@ def _commit_files_sync_inner(
         worktree_parent.mkdir(parents=True, exist_ok=True)
         worktree = Path(tempfile.mkdtemp(prefix="wt-", dir=str(worktree_parent)))
 
+        borrowed: _DulwichRepo | None = None
+        borrowed_index: _DulwichRepo | None = None
+        _borrowed_index_path = ""
+        # `mkdtemp` already created `worktree`; dulwich's `Repo.init` wants
+        # to create its own directory, so a cloned worktree lives in a child.
+        root = worktree / "wt"
         try:
-            # Clone the bare repo into the temp worktree: this populates
-            # both the worktree's files and its index from the bare's
-            # current tip so an upload-after-existing-commit retains
-            # prior tree contents. An empty bare yields an empty
-            # worktree; the first commit creates the branch on push.
-            porcelain.clone(str(fs_path), str(worktree), bare=False)
-
-            bytes_written = 0
-            written_paths: list[str] = []
-            for rel_name, content in files.items():
-                target = worktree / _join_repo_path(prefix, rel_name)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)
-                bytes_written += len(content)
-                # Store the canonical on-repo path so the router can
-                # return it to the client verbatim.
-                canonical = _join_repo_path(prefix, rel_name).as_posix()
-                written_paths.append(canonical)
-
-            # Deletions land before staging so a rename (= delete-old +
-            # add-new) yields a single commit reflecting both halves.
+            # The worktree borrows the bare repo's objects through
+            # alternates and materializes only the paths this upload
+            # touches, so nothing is copied or re-packed. Anything that
+            # goes wrong falls back to a full clone, which is correct (just
+            # slower). An empty bare repo has no branch to borrow, so the
+            # fallback clone yields an empty worktree and the first commit
+            # creates the branch on push.
+            wanted_rel = [_join_repo_path(prefix, rel).as_posix() for rel in files]
             deletion_paths: list[str] = []
             if deletions:
                 for raw in deletions:
@@ -181,24 +298,73 @@ def _commit_files_sync_inner(
                     if not normalized or normalized in (".", ".."):
                         continue
                     deletion_paths.append(Path(normalized).as_posix())
-                if deletion_paths:
+
+            borrowed = _borrowed_worktree(root, fs_path, branch)
+            tree_id = _tip_tree(borrowed) if borrowed is not None else None
+            borrowed_index = borrowed
+            if borrowed is not None and tree_id is not None:
+                wanted_bytes = {p.encode("utf-8") for p in wanted_rel}
+                deleted_bytes = {p.encode("utf-8") for p in deletion_paths}
+                # Only an uploaded path that already exists needs to be on
+                # disk (it is rewritten and re-staged); everything else keeps
+                # its bytes in the bare repo and lives in the index only.
+                _materialize_paths(borrowed, tree_id, wanted_bytes)
+                _index_from_tree(borrowed, tree_id, skip=wanted_bytes | deleted_bytes)
+                _borrowed_index_path = borrowed.index_path()
+                borrowed.close()
+            else:
+                if borrowed is not None:
+                    borrowed.close()
+                borrowed_index = None
+                # Clone the bare repo into the temp worktree: this populates
+                # both the worktree's files and its index from the bare's
+                # current tip so an upload-after-existing-commit retains
+                # prior tree contents. An empty bare yields an empty
+                # worktree; the first commit creates the branch on push.
+                porcelain.clone(str(fs_path), str(root), bare=False)
+
+            bytes_written = 0
+            written_paths: list[str] = []
+            for rel_name, content in files.items():
+                target = root / _join_repo_path(prefix, rel_name)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+                bytes_written += len(content)
+                # Store the canonical on-repo path so the router can
+                # return it to the client verbatim.
+                canonical = _join_repo_path(prefix, rel_name).as_posix()
+                written_paths.append(canonical)
+
+            # Deletions land before staging so a rename (= delete-old +
+            # add-new) yields a single commit reflecting both halves. In the
+            # borrowed worktree the path was never checked out (that is the
+            # point of borrowing), so it is dropped from the index directly;
+            # `porcelain.remove` would insist on a file on disk.
+            if deletion_paths:
+                if borrowed_index is not None:
+                    index = Index(_borrowed_index_path, read=True)
+                    for rel in deletion_paths:
+                        with contextlib.suppress(KeyError):
+                            del index[rel.encode("utf-8")]
+                    index.write()
+                else:
                     porcelain.remove(
-                        str(worktree),
+                        str(root),
                         paths=deletion_paths,
                     )
 
             # Stage everything under the worktree. Paths must include the
             # upload prefix — `files` keys are bare names.
             porcelain.add(
-                str(worktree),
-                paths=[_join_repo_path(prefix, rel).as_posix() for rel in files],
+                str(root),
+                paths=wanted_rel,
             )
 
             identity = _normalize_user_identity(actor_username, actor_email)
             resolved_message = message if message else f"upload: {len(files)} file(s)"
 
             commit_sha = porcelain.commit(
-                str(worktree),
+                str(root),
                 message=resolved_message.encode("utf-8"),
                 author=identity,
                 committer=identity,
@@ -217,9 +383,9 @@ def _commit_files_sync_inner(
             # Push the active branch back to the bare repo. Using a
             # local path sidesteps the smart-HTTP protocol; dulwich
             # treats it the same way.
-            active = porcelain.active_branch(str(worktree))
+            active = porcelain.active_branch(str(root))
             porcelain.push(
-                str(worktree),
+                str(root),
                 str(fs_path),
                 b"refs/heads/" + active + b":refs/heads/" + branch.encode("ascii"),
                 force=False,
@@ -231,6 +397,9 @@ def _commit_files_sync_inner(
                 bytes_written=bytes_written,
             )
         finally:
+            if borrowed is not None:
+                with contextlib.suppress(Exception):
+                    borrowed.close()
             # Always tear down the temp worktree; nothing inside it
             # outlives this call because every file we wrote has been
             # pushed into the bare repo above.
