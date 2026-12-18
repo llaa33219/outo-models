@@ -25,6 +25,29 @@ git clone https://models.example.com/alice/demo-space.git
 The `.git` suffix is optional — the server normalizes both forms to the
 same bare repo (in `git_smart.service._parse_path`).
 
+## How transfers are served
+
+Two properties matter for multi-GB repositories, and both are covered by
+`tests/unit/test_git_smart_streaming.py` and
+`tests/unit/test_resolve_streaming.py`.
+
+* **`git clone` / `git fetch` stream.** The server runs dulwich in a worker
+  thread and forwards pack bytes to the client through a bounded hand-off,
+  so a clone starts delivering data immediately and a slow client applies
+  back-pressure instead of growing a buffer. A push body is still buffered
+  up to 512 MiB (`DEFAULT_MAX_PUSH_BYTES`) because a pack has to be
+  complete before it can be unpacked; larger pushes are answered with `413`.
+* **Single-file downloads (`/{owner}/{name}/resolve/{revision}/{path}`)
+  read the blob size from the object header** and only sniff for an LFS
+  pointer on blobs of 4 KiB or less, so a multi-GB weight is inflated once,
+  not four times. `Range`, `ETag`, `Accept-Ranges` and `Content-Range`
+  behave as before.
+
+An LFS object download (`/{owner}/{name}.git/info/lfs/objects/{oid}`) is
+streamed in 1 MiB chunks with a bounded read-ahead and carries an `ETag`
+(the object's sha256) plus an immutable `Cache-Control`; `Range` is not
+supported on that endpoint yet.
+
 ## Authentication: Basic Auth = username + PAT
 
 The server accepts HTTP Basic auth. **The password slot must contain a

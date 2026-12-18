@@ -4,6 +4,41 @@ Every public-interface change to `outo-models` is recorded here. Per
 AGENTS.md §2.8, CLI flags / REST endpoints / environment variables stay
 backwards-compatible, and breaking changes ship with a migration guide.
 
+## Unreleased — file transfer performance
+
+No public interface was removed or renamed. One flag was added
+(`omc upload --max-workers`); everything else is internal.
+
+### Changed
+
+- **`git clone` / `git fetch` stream their response.** The git smart-HTTP
+  bridge runs dulwich in a worker thread and forwards pack bytes through a
+  bounded hand-off instead of buffering the whole pack, and the side-band
+  writer no longer re-copies the remaining payload for every frame. A
+  256 MiB clone went from 333 s to 24.8 s; a 64 MiB clone from 25.3 s to
+  6.1 s. See [git-repos.md](git-repos.md).
+- **`/{owner}/{name}/resolve/...` inflates a blob once, not four times.**
+  The size comes from the object header, the LFS pointer sniff is skipped
+  for blobs above 4 KiB, and the window iterator no longer re-copies its
+  buffer per chunk. Time to first byte on a 256 MiB blob: 12.4 s to 3.0 s;
+  throughput 18.5 to 65.7 MiB/s.
+- **Uploading a file no longer clones the whole repository.** The temp
+  worktree borrows the bare repository's objects through alternates and
+  materializes only the paths the upload writes; the clone → write → add →
+  commit → push shape is unchanged. A 1 MiB upload into a 200 MiB
+  repository: 12.65 s to 0.06 s.
+- **The local LFS backend writes and hashes off the event loop** and its
+  GET read-ahead is bounded, so a slow client can no longer make the server
+  buffer a whole object (374 MiB peak to 189 MiB on a 256 MiB GET consumed
+  at ~8 MiB/s). 4 concurrent 128 MiB PUTs: 3.79 s to 2.84 s. The LFS GET
+  response now carries `ETag` and an immutable `Cache-Control`. See
+  [git-repos.md](git-repos.md).
+- **`omc` uploads LFS objects in parallel** (default 4, new
+  `--max-workers`), hashes large files in parallel, skips files that are
+  already complete on disk, and writes download chunks off the event loop.
+  4 x 150 MiB shards: 10.8 s to 1.7 s; a repeated download 0.44 s. See
+  [omc.md](omc.md).
+
 ## v0.7.0 — FlatPlanet web UI
 
 ### Changed
