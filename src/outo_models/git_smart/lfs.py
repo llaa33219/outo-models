@@ -670,6 +670,10 @@ async def _handle_get(
     size = await store.object_size(oid)
     headers_out: list[tuple[bytes, bytes]] = [
         (b"content-type", b"application/octet-stream"),
+        # The oid IS the content hash, so it is a strong validator for an
+        # immutable object; a client can revalidate without re-downloading.
+        (b"etag", f'"{oid}"'.encode("ascii")),
+        (b"cache-control", b"public, max-age=31536000, immutable"),
     ]
     if size is not None:
         headers_out.append((b"content-length", str(size).encode("ascii")))

@@ -28,16 +28,30 @@ import asyncio
 import contextlib
 import hashlib
 import os
-import queue
+import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import ClassVar
+from typing import BinaryIO, ClassVar
 
 from outo_models.exceptions import ValidationFailedError
 from outo_models.objectstore.base import LfsAction
 
 #: Chunk size used when streaming objects back to the client.
-_READ_CHUNK = 64 * 1024
+#: Read chunk for LFS GET. 1 MiB keeps the number of hand-offs per GiB low
+#: (16x fewer than 64 KiB) while staying small enough that a stalled client
+#: never has more than a few of them queued.
+_READ_CHUNK = 1024 * 1024
+
+#: Bytes buffered before a write+hash round trip to a worker thread. A
+#: multi-GB upload is written in ~1 MiB batches instead of one event-loop
+#: call per network chunk, so concurrent uploads no longer serialize on the
+#: loop's disk I/O.
+_WRITE_BATCH_BYTES = 1024 * 1024
+
+#: Chunks allowed in flight between the reader thread and the event loop.
+#: The producer blocks once the queue is full, so a slow client applies
+#: back-pressure instead of making the server buffer the whole object.
+_READ_QUEUE_SLOTS = 8
 
 #: Characters legal inside a git-lfs oid: lowercase hex, 64 chars long.
 _HEX_CHARS = frozenset("0123456789abcdef")
@@ -191,13 +205,28 @@ class LocalObjectStore:
         hasher = hashlib.sha256()
         written = 0
 
+        def _flush(fh: BinaryIO, batch: bytes) -> None:
+            """Write one batch and fold it into the hash (worker thread)."""
+            fh.write(batch)
+            hasher.update(batch)
+
         try:
             with tmp_path.open("wb") as fh:
+                pending: list[bytes] = []
+                pending_bytes = 0
                 async for chunk in body:
-                    if chunk:
-                        fh.write(chunk)
-                        hasher.update(chunk)
-                        written += len(chunk)
+                    if not chunk:
+                        continue
+                    written += len(chunk)
+                    pending.append(chunk)
+                    pending_bytes += len(chunk)
+                    if pending_bytes >= _WRITE_BATCH_BYTES:
+                        batch = b"".join(pending)
+                        pending.clear()
+                        pending_bytes = 0
+                        await asyncio.to_thread(_flush, fh, batch)
+                if pending:
+                    await asyncio.to_thread(_flush, fh, b"".join(pending))
         except Exception:
             with contextlib.suppress(FileNotFoundError):
                 tmp_path.unlink()
@@ -221,7 +250,13 @@ class LocalObjectStore:
         return written
 
     async def read_object(self, oid: str) -> AsyncIterator[bytes]:
-        """Stream object bytes back to the client in 64 KiB chunks.
+        """Stream object bytes back to the client in `_READ_CHUNK` chunks.
+
+        A worker thread reads the file and hands chunks to the event loop
+        through a BOUNDED queue: once the client stops reading, the producer
+        blocks instead of reading a multi-GB object into memory. If the
+        consumer goes away (client disconnect, generator closed), the
+        producer is told to stop and the thread returns.
 
         Raises `FileNotFoundError` if the object is missing — the caller
         is responsible for converting that into a 404 response. Symlinks
@@ -233,40 +268,74 @@ class LocalObjectStore:
         if path.is_symlink() or not path.exists():
             raise FileNotFoundError(oid)
 
-        # Run the blocking file iteration in a worker thread that puts
-        # chunks onto an unbounded queue (maxsize=0 ⇒ no back-pressure).
-        # The producer must NOT block on `put`, otherwise we deadlock
-        # with the consumer waiting on `to_thread` to return.
         loop = asyncio.get_running_loop()
-        q: queue.Queue[bytes | BaseException | object] = queue.Queue()
+        outbox: asyncio.Queue[object] = asyncio.Queue()
+        slots = threading.Semaphore(_READ_QUEUE_SLOTS)
+        stop = threading.Event()
         sentinel: object = object()
 
         def _pump() -> None:
             try:
                 with path.open("rb") as fh:
-                    while True:
+                    while not stop.is_set():
                         buf = fh.read(_READ_CHUNK)
                         if not buf:
                             break
-                        q.put(buf)
+                        if not _hand_off(loop, outbox, slots, stop, buf):
+                            return
             except Exception as exc:  # surface to the async caller
-                q.put(exc)
+                _hand_off(loop, outbox, slots, stop, exc)
             finally:
-                q.put(sentinel)
+                _hand_off(loop, outbox, slots, stop, sentinel, force=True)
 
-        # Schedule the producer; do NOT await its return — the producer
-        # only completes when the file is fully read. We start the
-        # consumer below so the two run concurrently.
-        loop.run_in_executor(None, _pump)
+        threading.Thread(target=_pump, name="lfs-read", daemon=True).start()
 
-        while True:
-            item = await loop.run_in_executor(None, q.get)
-            if item is sentinel:
-                return
-            if isinstance(item, BaseException):
-                raise item
-            assert isinstance(item, bytes)
-            yield item
+        try:
+            while True:
+                item = await outbox.get()
+                slots.release()
+                if item is sentinel:
+                    return
+                if isinstance(item, BaseException):
+                    raise item
+                assert isinstance(item, bytes)
+                yield item
+        finally:
+            # The consumer is done (or gone): unblock a producer that may be
+            # waiting for a slot so its thread can exit.
+            stop.set()
+            for _ in range(_READ_QUEUE_SLOTS):
+                slots.release()
+
+
+def _hand_off(
+    loop: asyncio.AbstractEventLoop,
+    outbox: asyncio.Queue[object],
+    slots: threading.Semaphore,
+    stop: threading.Event,
+    item: object,
+    *,
+    force: bool = False,
+) -> bool:
+    """Hand `item` from the reader thread to the event loop.
+
+    A slot is taken first, so at most `_READ_QUEUE_SLOTS` chunks are queued
+    and the reader blocks (back-pressure) when the client is slow. Returns
+    `False` when the consumer has gone away and the caller must stop.
+    `force` items (the terminating exception / sentinel) are delivered even
+    then, so a consumer blocked on `get` is never left hanging.
+    """
+    while not stop.is_set() or force:
+        if not slots.acquire(timeout=0.05):
+            continue
+        try:
+            loop.call_soon_threadsafe(outbox.put_nowait, item)
+        except RuntimeError:
+            # Loop already closed; nobody is left to consume this item.
+            slots.release()
+            return False
+        return True
+    return False
 
 
 __all__ = ["LocalObjectStore"]

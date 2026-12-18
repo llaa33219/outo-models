@@ -15,6 +15,7 @@ Pins the four contracts the local backend is responsible for:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 from collections.abc import AsyncIterator
@@ -242,3 +243,86 @@ class TestOidValidation:
         bad = "A" * 64
         with pytest.raises(ValidationFailedError):
             await store.write_object(bad, _aiter_bytes(b"x"), expected_size=1)
+
+
+class TestBatchedWriteAndBoundedRead:
+    """The write path batches off-loop; the read path is bounded."""
+
+    async def test_write_with_chunks_smaller_than_a_batch(self, tmp_path: Path) -> None:
+        store = _store(tmp_path)
+        payload = os.urandom(300_000)
+        oid = _oid(payload)
+        written = await store.write_object(
+            oid, _aiter_bytes(payload, chunk=1024), expected_size=len(payload)
+        )
+        assert written == len(payload)
+        got = bytearray()
+        async for chunk in store.read_object(oid):
+            got.extend(chunk)
+        assert bytes(got) == payload
+
+    async def test_write_with_one_chunk_larger_than_a_batch(self, tmp_path: Path) -> None:
+        store = _store(tmp_path)
+        payload = os.urandom(3 * 1024 * 1024 + 17)
+        oid = _oid(payload)
+        written = await store.write_object(
+            oid, _aiter_bytes(payload, chunk=len(payload)), expected_size=len(payload)
+        )
+        assert written == len(payload)
+        assert await store.object_size(oid) == len(payload)
+        got = bytearray()
+        async for chunk in store.read_object(oid):
+            got.extend(chunk)
+        assert bytes(got) == payload
+
+    async def test_batch_boundaries_do_not_change_the_hash(self, tmp_path: Path) -> None:
+        """A payload spanning several batches verifies against its sha256."""
+        store = _store(tmp_path)
+        payload = bytes((i * 13) % 251 for i in range(2 * 1024 * 1024 + 5))
+        oid = _oid(payload)
+        await store.write_object(
+            oid, _aiter_bytes(payload, chunk=64 * 1024), expected_size=len(payload)
+        )
+        assert await store.has_object(oid)
+        # A wrong oid over the same bytes must still fail and leave nothing.
+        bogus = hashlib.sha256(b"other").hexdigest()
+        with pytest.raises(ValidationFailedError):
+            await store.write_object(
+                bogus, _aiter_bytes(payload, chunk=64 * 1024), expected_size=len(payload)
+            )
+        assert await store.has_object(bogus) is False
+
+    async def test_read_spans_several_read_chunks(self, tmp_path: Path) -> None:
+        from outo_models.objectstore.local import _READ_CHUNK
+
+        store = _store(tmp_path)
+        payload = os.urandom(_READ_CHUNK * 3 + 123)
+        oid = _oid(payload)
+        await store.write_object(oid, _aiter_bytes(payload), expected_size=len(payload))
+        sizes = [len(c) async for c in store.read_object(oid)]
+        assert max(sizes) <= _READ_CHUNK
+        assert sum(sizes) == len(payload)
+
+    async def test_closing_the_reader_stops_the_producer(self, tmp_path: Path) -> None:
+        """Abandoning the generator must not leave a thread reading forever."""
+        import threading
+
+        from outo_models.objectstore.local import _READ_CHUNK
+
+        store = _store(tmp_path)
+        payload = os.urandom(_READ_CHUNK * 64)
+        oid = _oid(payload)
+        await store.write_object(oid, _aiter_bytes(payload), expected_size=len(payload))
+
+        before = {t.name for t in threading.enumerate()}
+        reader = store.read_object(oid)
+        await reader.__anext__()
+        await reader.aclose()
+
+        for _ in range(100):
+            live = {t.name for t in threading.enumerate()} - before
+            if not any(name.startswith("lfs-read") for name in live):
+                break
+            await asyncio.sleep(0.05)
+        live = {t.name for t in threading.enumerate()} - before
+        assert not any(name.startswith("lfs-read") for name in live)

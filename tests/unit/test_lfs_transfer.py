@@ -335,6 +335,9 @@ class TestGetTransfer:
 
         assert response.status_code == 200
         assert response.content == payload
+        # The oid is the content hash, so it doubles as a strong validator.
+        assert response.headers["etag"] == f'"{oid}"'
+        assert "immutable" in response.headers["cache-control"]
 
     async def test_get_missing_object_returns_404(
         self, tmp_data_dir: Path, session_factory: async_sessionmaker[AsyncSession]
