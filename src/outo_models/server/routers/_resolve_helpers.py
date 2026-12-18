@@ -19,11 +19,13 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from dulwich.errors import NotGitRepository
 from dulwich.objects import Blob, ObjectID, ShaFile, Tree
+from dulwich.pack import OFS_DELTA, REF_DELTA, _decode_object_header, take_msb_bytes_at
 from dulwich.refs import Ref
 from dulwich.repo import Repo as _DulwichRepo
 
@@ -35,6 +37,12 @@ from outo_models.repos.storage import repo_fs_path
 # `objectstore.local.LocalObjectStore._READ_CHUNK` so a typical pull
 # does not inflate into thousands of `send` calls.
 _RESOLVE_CHUNK = 64 * 1024
+
+# An LFS pointer file is a few hundred bytes of text. A blob larger than
+# this can never be one, so the pointer sniff (which inflates the blob) is
+# skipped for it — a multi-GB weight must not be inflated just to read 512
+# bytes. Comfortably above the longest legal pointer (three short lines).
+_LFS_POINTER_MAX_BYTES = 4096
 
 # Inline-preview caps for the Files tab viewer. A blob at or below the
 # matching cap renders as `<img>` / `<video>` straight from the raw URL;
@@ -322,20 +330,38 @@ def _walk_tree(repo: _DulwichRepo, tree: Tree, segments: list[str]) -> ObjectID 
             _mode, sha = current.lookup_path(_lookup, segment.encode("utf-8"))
         except (KeyError, NotGitRepository):
             return None
+        # The entry mode already says what the object is, so the leaf blob
+        # never has to be loaded here: inflating a multi-GB weight just to
+        # learn that it is a blob would cost seconds before the first byte.
+        is_last = idx == len(segments) - 1
+        if is_last:
+            if not _is_plain_blob(current, segment.encode("utf-8")):
+                return None
+            return sha
         try:
             obj = _lookup(sha)
         except (KeyError, NotGitRepository):
             return None
-        is_last = idx == len(segments) - 1
-        if is_last:
-            if not isinstance(obj, Blob):
-                return None
-            return sha
         if not isinstance(obj, Tree):
             return None
         current = obj
 
     return None
+
+
+#: Git tree entry modes: a regular file is `100644` / `100755`, a symlink is
+#: `120000`, and a submodule (gitlink) is `160000`. Only the regular-file
+#: modes are served by the resolve endpoint.
+_BLOB_MODES = frozenset({0o100644, 0o100755})
+
+
+def _is_plain_blob(tree: Tree, name: bytes) -> bool:
+    """`True` if `name` in `tree` is a regular-file entry (not a link/submodule)."""
+    try:
+        mode, _sha = tree[name]
+    except (KeyError, TypeError, ValueError):
+        return False
+    return mode in _BLOB_MODES
 
 
 def resolve_blob_sync(
@@ -382,6 +408,12 @@ def resolve_blob_sync(
         blob_sha = _walk_tree(repo, root, parts)
         if blob_sha is None:
             raise NotFoundError(missing)
+        # Read the size from the object header when possible: inflating a
+        # multi-GB blob just to measure it would cost seconds of CPU before
+        # the first byte is sent. The fallback inflates (correct, slower).
+        cheap = blob_size_without_inflate(repo, blob_sha)
+        if cheap is not None:
+            return blob_sha, cheap
         try:
             size = repo.object_store[blob_sha].raw_length()
         except (KeyError, NotGitRepository) as exc:
@@ -398,13 +430,91 @@ async def resolve_blob(
     return await asyncio.to_thread(resolve_blob_sync, owner, name, revision, path, default_branch)
 
 
+def _loose_blob_size(path: str) -> int | None:
+    """Return a loose blob's size from its `blob <size>\0` header, or `None`.
+
+    Only the first few hundred bytes of the zlib stream are inflated, so a
+    multi-GB loose blob is never decompressed just to learn its length.
+    Returns `None` when the path is missing, unreadable, or not a blob.
+    """
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+    except OSError:
+        return None
+    try:
+        text = zlib.decompressobj().decompress(head, 1024)
+    except zlib.error:
+        return None
+    nul = text.find(b"\0")
+    if nul < 0:
+        return None
+    header = text[:nul]
+    kind, _, size_text = header.partition(b" ")
+    if kind != b"blob" or not size_text.isdigit():
+        return None
+    return int(size_text)
+
+
+def _packed_blob_size(store: object, blob_sha: ObjectID) -> int | None:
+    """Return a packed blob's size from its pack entry header, or `None`.
+
+    Works for objects stored whole (type 3). Delta entries (OFS_DELTA /
+    REF_DELTA) carry the DELTA size, not the object's, so `None` is
+    returned for them and the caller falls back to inflating the object.
+    """
+    from dulwich.pack import PackFileDisappeared
+
+    lookup = getattr(store, "_lookup_in_packs", None)
+    if not callable(lookup):
+        return None
+
+    def _from_pack(pack: object) -> int:
+        index = getattr(pack, "index", None)
+        data = getattr(pack, "data", None)
+        if index is None or data is None:
+            raise KeyError(blob_sha)
+        offset = index.object_offset(bytes.fromhex(blob_sha.decode("ascii")))
+        raw, _pos, _crc = take_msb_bytes_at(data._buffer(), offset)
+        type_num, size = _decode_object_header(raw)
+        if type_num in (OFS_DELTA, REF_DELTA):
+            raise KeyError(blob_sha)  # delta entry: caller falls back
+        return int(size)
+
+    try:
+        return int(lookup(_from_pack))
+    except (KeyError, PackFileDisappeared, AttributeError, ValueError, IndexError):
+        return None
+
+
+def blob_size_without_inflate(repo: _DulwichRepo, blob_sha: ObjectID) -> int | None:
+    """Return the blob's byte length without inflating it, or `None`.
+
+    Tries the loose-object header first, then the pack entry header. `None`
+    means "not determinable cheaply" (delta-encoded pack entry, unknown
+    layout) and the caller must fall back to inflating the object.
+    """
+    store = repo.object_store
+    shafile_path = getattr(store, "_get_shafile_path", None)
+    if callable(shafile_path):
+        try:
+            loose = _loose_blob_size(shafile_path(blob_sha))
+        except (OSError, ValueError):
+            loose = None
+        if loose is not None:
+            return loose
+    return _packed_blob_size(store, blob_sha)
+
+
 def iter_blob_window(
     repo_path: str, blob_sha: ObjectID, *, start: int, end: int
 ) -> Iterator[bytes]:
     """Yield bytes from `blob_sha[start:end+1]` in `_RESOLVE_CHUNK` slices.
 
-    Streams the blob lazily so peak memory is O(chunk) — verified for a
-    500 MiB blob. The function is a synchronous iterator so FastAPI's
+    dulwich inflates the blob once (it verifies the object id, which needs
+    the whole stream), after which this generator only slices: pieces are cut
+    with a moving offset over each inflated chunk, so nothing is re-copied
+    per output chunk. The function is a synchronous iterator so FastAPI's
     `StreamingResponse` can drive it from a worker thread.
 
     `start` and `end` are inclusive byte offsets; `end == -1` means "to
@@ -419,38 +529,32 @@ def iter_blob_window(
             return
         if not isinstance(blob_obj, Blob):
             return
+        limit = 0 if end == -1 else (end - start + 1)
         consumed = 0
-        buf = bytearray()
-        out_limit = 0 if end == -1 else (end - start + 1)
         emitted = 0
         for chunk in blob_obj.as_raw_chunks():
             if not chunk:
                 continue
             chunk_len = len(chunk)
             chunk_end = consumed + chunk_len
-            if chunk_end <= start:
-                consumed = chunk_end
-                continue
-            local_start = max(0, start - consumed)
-            buf.extend(chunk[local_start:])
             consumed = chunk_end
-            while len(buf) >= _RESOLVE_CHUNK:
-                piece = bytes(buf[:_RESOLVE_CHUNK])
-                del buf[:_RESOLVE_CHUNK]
-                if out_limit and emitted + len(piece) > out_limit:
-                    piece = piece[: out_limit - emitted]
-                emitted += len(piece)
-                yield piece
-                if out_limit and emitted >= out_limit:
-                    return
+            if chunk_end <= start:
+                continue
+            view = memoryview(chunk)
+            begin = max(0, start - (chunk_end - chunk_len))
+            if limit and emitted + (chunk_len - begin) > limit:
+                stop = begin + (limit - emitted)
+            else:
+                stop = chunk_len
+            while begin < stop:
+                take = min(_RESOLVE_CHUNK, stop - begin)
+                emitted += take
+                yield bytes(view[begin : begin + take])
+                begin += take
+            if limit and emitted >= limit:
+                return
             if end != -1 and consumed > end:
-                break
-        if buf:
-            piece = bytes(buf)
-            if out_limit and emitted + len(piece) > out_limit:
-                piece = piece[: out_limit - emitted]
-            if piece:
-                yield piece
+                return
     finally:
         repo.close()
 
@@ -543,6 +647,7 @@ __all__ = [
     "_INLINE_VIDEO_MAX_BYTES",
     "HttpRange",
     "LfsPointer",
+    "blob_size_without_inflate",
     "content_type_for",
     "is_text_extension",
     "iter_blob_window",

@@ -54,6 +54,7 @@ from outo_models.server.deps import (
     get_db,
 )
 from outo_models.server.routers._resolve_helpers import (
+    _LFS_POINTER_MAX_BYTES,
     content_type_for,
     iter_blob_window,
     maybe_lfs_pointer,
@@ -152,12 +153,16 @@ async def resolve_file(
     fs_path = repo_fs_path(owner, name)
     blob_sha, blob_size = await resolve_blob(owner, name, revision, path, repo_row.default_branch)
 
-    head = await asyncio.to_thread(peek_blob_head, str(fs_path), blob_sha, max_bytes=512)
-    if head is not None:
-        pointer = maybe_lfs_pointer(head)
-        if pointer is not None:
-            target = f"/{owner}/{name}.git/info/lfs/objects/{pointer.oid}"
-            return Response(status_code=302, headers={"Location": target})
+    # Only a tiny blob can be an LFS pointer file, so the sniff (which
+    # inflates the blob) is skipped for anything larger — a multi-GB weight
+    # must not be inflated a second time just to read 512 bytes.
+    if blob_size <= _LFS_POINTER_MAX_BYTES:
+        head = await asyncio.to_thread(peek_blob_head, str(fs_path), blob_sha, max_bytes=512)
+        if head is not None:
+            pointer = maybe_lfs_pointer(head)
+            if pointer is not None:
+                target = f"/{owner}/{name}.git/info/lfs/objects/{pointer.oid}"
+                return Response(status_code=302, headers={"Location": target})
 
     range_spec = parse_range(range_header, blob_size)
     if range_spec is not None and not range_spec.satisfiable:
