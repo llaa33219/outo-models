@@ -31,7 +31,13 @@ PAYLOAD = bytes((i * 31 + 7) % 251 for i in range(_RESOLVE_CHUNK * 2 + 1234))
 
 
 def _bare_repo_with(tmp_path: Path, name: str, files: dict[str, bytes]) -> Path:
-    """Build a bare repo at `tmp_path / name` holding `files` on `main`."""
+    """Build a bare repo at `tmp_path / name` holding `files` on its HEAD branch.
+
+    The branch name is whatever `porcelain.init` picks (git's
+    `init.defaultBranch`: `main` or `master` depending on the machine), so
+    nothing here assumes one — the helpers below resolve the tip through
+    `HEAD`.
+    """
     work = tmp_path / f"work-{name}"
     work.mkdir(parents=True)
     for rel, content in files.items():
@@ -51,10 +57,19 @@ def _bare_repo_with(tmp_path: Path, name: str, files: dict[str, bytes]) -> Path:
     return bare
 
 
+def _tip_tree(bare: Path) -> object:
+    """Return the root tree of the bare repo's HEAD commit."""
+    repo = DulwichRepo(str(bare))
+    try:
+        return repo[repo[b"HEAD"].tree]
+    finally:
+        repo.close()
+
+
 def _blob_sha(bare: Path, rel: str) -> bytes:
     repo = DulwichRepo(str(bare))
     try:
-        tree = repo[repo[b"refs/heads/main"].tree]
+        tree = repo[repo[b"HEAD"].tree]
         entry = tree[rel.encode()]
         sha = entry[1] if isinstance(entry, tuple) else entry.sha
         assert isinstance(sha, bytes)
