@@ -4,6 +4,13 @@ Every public-interface change to `outo-models` is recorded here. Per
 AGENTS.md §2.8, CLI flags / REST endpoints / environment variables stay
 backwards-compatible, and breaking changes ship with a migration guide.
 
+## v0.8.1 — file transfer performance (dev build)
+
+`v0.8.0-dev` was tagged on a commit whose `tests/unit/test_resolve_streaming.py`
+read `refs/heads/main` directly; on a runner whose git `init.defaultBranch` is
+`master` all 15 cases failed, so the image was never built. The test now
+resolves the tip through `HEAD`. Same content as v0.8.0 plus that fix.
+
 ## v0.8.0 — file transfer performance
 
 No public interface was removed or renamed. One flag was added
