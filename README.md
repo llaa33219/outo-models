@@ -1,3 +1,7 @@
+> **This repository is a mirror.**
+> The original repository is [llaa33219/outo-models on GitLab](https://gitlab.com/llaa33219/outo-models).
+> Issues, pull requests, and releases are handled there. This copy is synchronised from GitLab automatically, and anything pushed here is overwritten.
+
 # outo-models
 
 <p align="center"><img src="logo.svg" width="1000" alt="outo-models wordmark"></p>
