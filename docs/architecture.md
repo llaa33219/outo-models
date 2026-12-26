@@ -351,7 +351,8 @@ GET /spaces/<owner>/<name>/run/foo/bar
 
 ### CI/CD
 
-`.github/workflows/` contains two workflows.
+`.github/workflows/` contains `ci.yml` and `release-image.yml`. The CLI
+release runs in GitLab CI/CD (`.gitlab-ci.yml`).
 
 #### `ci.yml` — main / PR trigger
 
@@ -392,6 +393,14 @@ pushes the per-arch tag, and smoke-runs `--help` on the same-arch runner)
 
 > **The tag convention is recommended by AGENTS.md §6.6.** Any other tag
 > format is rejected with `Tag '...' must match vX.Y.Z-stable or vX.Y.Z-dev`.
+
+#### `.gitlab-ci.yml` — `v*-cli` tag trigger (GitLab CI/CD)
+
+A Git tag matching `vX.Y.Z-cli` on GitLab triggers the GitLab CI/CD pipeline in
+`.gitlab-ci.yml`: `test` (`pytest`, `ruff check`, `ruff format --check`, `mypy`
+on `omc/`) → `build` (checks the tag version matches `omc/pyproject.toml` and
+builds with `uv build`) → `publish` (uploads with `twine` via PyPI OIDC trusted
+publishing, environment `pypi`).
 
 ### CLI invocation flow (host)
 

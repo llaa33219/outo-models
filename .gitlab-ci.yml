@@ -1,0 +1,76 @@
+# Tag-driven PyPI release for the user-facing CLI (omc / outo-models-cli).
+# Push a tag of the form:
+#   v0.1.0-cli   →  tests omc/, builds it, publishes outo-models-cli 0.1.0 to PyPI
+#
+# Publishing uses PyPI Trusted Publishing (OIDC) — no long-lived API token.
+# One-time setup on PyPI: project outo-models-cli → Publishing → add a trusted publisher:
+#   Publisher: GitLab CI/CD
+#   Namespace: llaa33219
+#   Project name: outo-models
+#   Top-level pipeline file path: .gitlab-ci.yml
+#   Environment name: pypi
+#
+# The container-image release stays in .github/workflows/release-image.yml.
+
+stages:
+  - test
+  - build
+  - deploy
+
+test:
+  stage: test
+  image: ghcr.io/astral-sh/uv:0.14.0-python3.12-trixie-slim
+  variables:
+    UV_LINK_MODE: copy
+  script:
+    - cd omc
+    - uv sync --frozen
+    - uv run pytest -q
+    - uv run ruff check .
+    - uv run ruff format --check .
+    - uv run mypy src
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*-cli$/'
+
+build:
+  stage: build
+  image: ghcr.io/astral-sh/uv:0.14.0-python3.12-trixie-slim
+  variables:
+    UV_LINK_MODE: copy
+  script:
+    - |
+      set -eu
+      REF="$CI_COMMIT_TAG"
+      if ! printf '%s\n' "$REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-cli$'; then
+        echo "Tag '$REF' must match vX.Y.Z-cli" >&2
+        exit 1
+      fi
+      tag_version=$(printf '%s\n' "$REF" | sed -E 's/^v([0-9]+\.[0-9]+\.[0-9]+)-cli$/\1/')
+      pkg_version=$(grep -m1 '^version = ' omc/pyproject.toml | cut -d'"' -f2)
+      if [ "$tag_version" != "$pkg_version" ]; then
+        echo "Tag version $tag_version != omc/pyproject.toml version $pkg_version" >&2
+        exit 1
+      fi
+    - cd omc
+    - uv build --out-dir dist
+  artifacts:
+    paths:
+      - omc/dist/
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*-cli$/'
+
+publish:
+  stage: deploy
+  image: python:3.12-bookworm
+  dependencies:
+    - build
+  environment:
+    name: pypi
+  id_tokens:
+    PYPI_ID_TOKEN:
+      aud: pypi
+  script:
+    - python -m pip install -U twine
+    - twine upload omc/dist/*
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v.*-cli$/'
