@@ -1,0 +1,92 @@
+name: mirror-notice
+
+# GitHub-only README notice.
+#
+# This repository is a one-way push mirror of the GitLab project with the same
+# path (https://gitlab.com/<owner>/<repo>). The mirror overwrites the default
+# branch with the GitLab tip on every sync, which removes this notice, so this
+# workflow puts it back as ONE extra commit that exists only on GitHub.
+# The README on GitLab is never changed.
+#
+# This workflow file must be committed on GitLab (the canonical branch). If it
+# only existed on GitHub, the next mirror sync would delete it.
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-notice-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notice:
+    name: Add the mirror notice to README.md
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Prepend the notice when it is missing
+        env:
+          GITLAB_URL: https://gitlab.com/${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          first='> **This repository is a mirror.**'
+          readme='README.md'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # The mirror may have force-pushed while this job was queued, starting
+          # or pushing, so every attempt rebuilds the notice on the CURRENT tip
+          # of the default branch — never on the SHA that triggered the run, and
+          # never on top of a notice commit that a newer mirror sync replaced.
+          # A push is never forced: GitLab always wins.
+          attempt=1
+          while :; do
+            git fetch origin "$DEFAULT_BRANCH"
+            git checkout -B "$DEFAULT_BRANCH" FETCH_HEAD
+
+            # Already there (a manual re-run, or a notice this job added before
+            # the mirror moved)? Then nothing to do. Only the first line is
+            # compared, without a trailing CR, so the notice can never stack.
+            if [ -f "$readme" ] && [ "$(head -n 1 "$readme" | tr -d '\r')" = "$first" ]; then
+              echo "notice already present; nothing to do"
+              exit 0
+            fi
+
+            # Write the notice above the existing README. The original bytes are
+            # copied verbatim, so everything below the notice is unchanged.
+            {
+              printf '%s\n' "$first"
+              printf '> The original repository is [%s on GitLab](%s).\n' "$GITHUB_REPOSITORY" "$GITLAB_URL"
+              printf '> Issues, pull requests, and releases are handled there. This copy is synchronised from GitLab automatically, and anything pushed here is overwritten.\n'
+              printf '\n'
+              if [ -f "$readme" ]; then cat "$readme"; fi
+            } > "${readme}.mirror-notice.tmp"
+            mv -f "${readme}.mirror-notice.tmp" "$readme"
+
+            git add -- "$readme"
+            git commit -m "Add mirror notice to README" \
+              -m "This GitHub repository is a mirror of ${GITLAB_URL}. The notice exists only here; the README on GitLab is unchanged."
+
+            if git push origin "HEAD:${DEFAULT_BRANCH}"; then
+              echo "notice pushed on attempt ${attempt}"
+              exit 0
+            fi
+            if [ "$attempt" -ge 3 ]; then
+              echo "push still rejected after ${attempt} attempts (the mirror keeps moving); a later mirror sync or a manual run will add the notice" >&2
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo "push rejected (the mirror moved); rebuilding on the new tip (attempt ${attempt})" >&2
+          done
