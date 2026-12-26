@@ -246,9 +246,10 @@ tests/                                    # unit / integration / fixtures
    `vX.Y.Z-dev` tag maps to `ghcr.io/<repo>:X.Y.Z-dev` + `:dev`. Container
    builds use `podman build --build-arg IMAGE_FLAVOR=stable|dev ...` only.
    Do not bypass the dev/prod combination guard from AGENTS.md §4.
-7. **CLI releases follow `.github/workflows/release-cli.yml`.** A
-   `vX.Y.Z-cli` tag builds the `omc/` package and publishes
-   `outo-models-cli` to PyPI via trusted publishing (OIDC). The tag's
-   version must equal `omc/pyproject.toml`'s `version` — the workflow
-   refuses mismatches. The server package (`outo-models`, src/) and the
-   user CLI (`outo-models-cli`, omc/) version independently.
+7. **CLI releases follow the GitLab CI/CD pipeline in `.gitlab-ci.yml`.** A
+   `vX.Y.Z-cli` tag on GitLab runs `test` → `build` → `publish` for the
+   `omc/` package and publishes `outo-models-cli` to PyPI via trusted
+   publishing (OIDC, `PYPI_ID_TOKEN`, environment `pypi`). The tag's version
+   must equal `omc/pyproject.toml`'s `version` — the `build` job refuses
+   mismatches. The server package (`outo-models`, src/) and the user CLI
+   (`outo-models-cli`, omc/) version independently.
